@@ -18,6 +18,7 @@ const compactNumberFormatter = new Intl.NumberFormat("en-NG", {
 export const stageStyles: Record<OpportunityStage, string> = {
   Intake: "border-slate-200 bg-slate-50 text-slate-700",
   "Intake Review": "border-amber-200 bg-amber-50 text-amber-800",
+  Assessment: "border-blue-200 bg-blue-50 text-blue-800",
   Qualification: "border-slate-200 bg-slate-50 text-slate-700",
   "Compliance Pack": "border-amber-200 bg-amber-50 text-amber-800",
   "Technical Review": "border-blue-200 bg-blue-50 text-blue-800",

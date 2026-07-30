@@ -1,0 +1,5 @@
+2026/07/30-03:58:02.644 72a0 Creating DB C:\Users\chris\Desktop\Projects\eldov-bidos\.verification\intake-review\edge-profile-2\Default\EdgeCoupons/coupons_data.db since it was missing.
+2026/07/30-03:58:02.678 72a0 Reusing MANIFEST C:\Users\chris\Desktop\Projects\eldov-bidos\.verification\intake-review\edge-profile-2\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
+2026/07/30-03:58:03.236 502c Level-0 table #5: started
+2026/07/30-03:58:03.246 502c Level-0 table #5: 683041 bytes OK
+2026/07/30-03:58:03.252 502c Delete type=0 #3

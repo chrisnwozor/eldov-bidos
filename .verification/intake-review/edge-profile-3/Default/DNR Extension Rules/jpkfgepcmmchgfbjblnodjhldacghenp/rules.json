@@ -1,0 +1,1 @@
+[{"action":{"type":"allow"},"condition":{"initiatorDomains":["www.steam-rip.com"]},"id":32494778,"priority":10000},{"action":{"type":"allowAllRequests"},"condition":{"initiatorDomains":["www.steam-rip.com"],"resourceTypes":["main_frame","sub_frame"]},"id":32494779,"priority":10001}]
