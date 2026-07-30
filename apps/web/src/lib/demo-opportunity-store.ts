@@ -222,12 +222,251 @@ export type DemoTenderUploadInput = {
   fileName: string
 }
 
+export const submissionApprovalIds = [
+  "technical",
+  "compliance",
+  "commercial",
+  "managing-director",
+] as const
+
+export type SubmissionApprovalId = (typeof submissionApprovalIds)[number]
+
+export const submissionApprovalStatuses = [
+  "Pending",
+  "Approved",
+  "Rejected",
+] as const
+
+export type SubmissionApprovalStatus =
+  (typeof submissionApprovalStatuses)[number]
+
+export type SubmissionApprovalDefinition = {
+  id: SubmissionApprovalId
+  label: string
+  description: string
+  defaultReviewerName: string
+}
+
+export const submissionApprovalDefinitions = [
+  {
+    id: "technical",
+    label: "Technical Approval",
+    description: "Technical proposal, methodology and delivery evidence.",
+    defaultReviewerName: "Musa Danladi",
+  },
+  {
+    id: "compliance",
+    label: "Compliance Approval",
+    description: "Mandatory eligibility and statutory documents.",
+    defaultReviewerName: "Amina Okonkwo",
+  },
+  {
+    id: "commercial",
+    label: "Commercial Approval",
+    description: "Financial proposal, pricing schedule and bid security.",
+    defaultReviewerName: "Ifeoma Nwosu",
+  },
+  {
+    id: "managing-director",
+    label: "Managing Director Final Approval",
+    description: "Final executive sign-off before tender delivery.",
+    defaultReviewerName: "Adaeze Nwokolo",
+  },
+] as const satisfies readonly SubmissionApprovalDefinition[]
+
+export type OpportunitySubmissionApproval = {
+  id: SubmissionApprovalId
+  status: SubmissionApprovalStatus
+  reviewerName: string
+  reviewDate: string
+  notes: string
+  updatedAt: string
+}
+
+export type SubmissionChecklistRequirementRule =
+  | "always"
+  | "bid-security"
+  | "soft-copy"
+
+export const submissionChecklistItemIds = [
+  "tender-documents-signed",
+  "technical-proposal-complete",
+  "financial-proposal-complete",
+  "compliance-documents-attached",
+  "bid-security-attached",
+  "hard-copies-prepared",
+  "soft-copy-prepared",
+  "envelopes-separated",
+  "outer-envelope-labelled",
+  "reference-and-lot-verified",
+  "submission-address-confirmed",
+  "submission-representative-assigned",
+  "final-director-approval-completed",
+] as const
+
+export type SubmissionChecklistItemId =
+  (typeof submissionChecklistItemIds)[number]
+
+export type SubmissionChecklistDefinition = {
+  id: SubmissionChecklistItemId
+  label: string
+  helper: string
+  requirementRule: SubmissionChecklistRequirementRule
+  defaultOwner: OpportunityOwner
+}
+
+export const submissionChecklistDefinitions = [
+  {
+    id: "tender-documents-signed",
+    label: "Tender documents signed",
+    helper: "Forms, declarations and schedules signed by an authorized officer.",
+    requirementRule: "always",
+    defaultOwner: "Amina Okonkwo",
+  },
+  {
+    id: "technical-proposal-complete",
+    label: "Technical proposal complete",
+    helper: "Methodology, personnel, equipment and delivery plan are complete.",
+    requirementRule: "always",
+    defaultOwner: "Musa Danladi",
+  },
+  {
+    id: "financial-proposal-complete",
+    label: "Financial proposal complete",
+    helper: "Pricing schedule, BOQ and commercial assumptions are complete.",
+    requirementRule: "always",
+    defaultOwner: "Ifeoma Nwosu",
+  },
+  {
+    id: "compliance-documents-attached",
+    label: "Mandatory compliance documents attached",
+    helper: "Required statutory and eligibility documents are included.",
+    requirementRule: "always",
+    defaultOwner: "Amina Okonkwo",
+  },
+  {
+    id: "bid-security-attached",
+    label: "Bid security attached where required",
+    helper: "Guarantee or bond attached when the tender requires bid security.",
+    requirementRule: "bid-security",
+    defaultOwner: "Ifeoma Nwosu",
+  },
+  {
+    id: "hard-copies-prepared",
+    label: "Required number of hard copies prepared",
+    helper: "Physical copy count matches the tender instructions.",
+    requirementRule: "always",
+    defaultOwner: "Kelechi Udo",
+  },
+  {
+    id: "soft-copy-prepared",
+    label: "Soft copy prepared where required",
+    helper: "USB drive, CD or upload package is prepared when required.",
+    requirementRule: "soft-copy",
+    defaultOwner: "Kelechi Udo",
+  },
+  {
+    id: "envelopes-separated",
+    label: "Technical and financial envelopes separated",
+    helper: "Technical and commercial responses are sealed separately.",
+    requirementRule: "always",
+    defaultOwner: "Kelechi Udo",
+  },
+  {
+    id: "outer-envelope-labelled",
+    label: "Outer envelope correctly labelled",
+    helper: "Outer package label follows the tender instruction exactly.",
+    requirementRule: "always",
+    defaultOwner: "Amina Okonkwo",
+  },
+  {
+    id: "reference-and-lot-verified",
+    label: "Tender reference and lot number verified",
+    helper: "Tender reference, lot number and package names have been checked.",
+    requirementRule: "always",
+    defaultOwner: "Amina Okonkwo",
+  },
+  {
+    id: "submission-address-confirmed",
+    label: "Submission address confirmed",
+    helper: "Delivery location, floor, office and closing time are confirmed.",
+    requirementRule: "always",
+    defaultOwner: "Kelechi Udo",
+  },
+  {
+    id: "submission-representative-assigned",
+    label: "Submission representative assigned",
+    helper: "Named staff member is responsible for physical or portal submission.",
+    requirementRule: "always",
+    defaultOwner: "Kelechi Udo",
+  },
+  {
+    id: "final-director-approval-completed",
+    label: "Final director approval completed",
+    helper: "Managing Director approval has been recorded before submission.",
+    requirementRule: "always",
+    defaultOwner: "Amina Okonkwo",
+  },
+] as const satisfies readonly SubmissionChecklistDefinition[]
+
+export type OpportunitySubmissionChecklistItem = {
+  id: SubmissionChecklistItemId
+  required: boolean
+  completed: boolean
+  owner: OpportunityOwner
+  notes: string
+  updatedAt: string
+}
+
+export type RecordedOpportunitySubmission = {
+  submissionMethod: string
+  submittedBy: string
+  submissionDate: string
+  submissionTime: string
+  receivingOfficer: string
+  acknowledgementNumber: string
+  submissionNotes: string
+  receiptFilename: string
+  photographFilename: string
+  recordedAt: string
+}
+
+export type OpportunitySubmissionRecord = {
+  opportunityId: string
+  lastUpdated: string
+  approvals: OpportunitySubmissionApproval[]
+  checklistItems: OpportunitySubmissionChecklistItem[]
+  readyMarkedAt: string | null
+  submission: RecordedOpportunitySubmission | null
+}
+
+export type OpportunitySubmissionApprovalUpdate = {
+  id: SubmissionApprovalId
+  status: SubmissionApprovalStatus
+  reviewerName: string
+  reviewDate: string
+  notes: string
+}
+
+export type OpportunitySubmissionChecklistItemUpdate = {
+  id: SubmissionChecklistItemId
+  completed?: boolean
+  owner?: OpportunityOwner
+  notes?: string
+}
+
+export type OpportunitySubmissionRecordInput = Omit<
+  RecordedOpportunitySubmission,
+  "recordedAt"
+>
+
 export type DemoOpportunityStoreState = {
   version: 1
   opportunities: Opportunity[]
   intakeReviews: TenderIntakeReview[]
   complianceReviews: OpportunityComplianceReviewRecord[]
   assessments: OpportunityAssessmentRecord[]
+  submissions: OpportunitySubmissionRecord[]
 }
 
 export type DemoOpportunityUpdateResult = {
@@ -347,6 +586,39 @@ function cloneOpportunityAssessment(
     decision: { ...assessment.decision },
     items: assessment.items.map(cloneOpportunityAssessmentItem),
     tasks: assessment.tasks.map(cloneOpportunityAssessmentTask),
+  }
+}
+
+function cloneOpportunitySubmissionApproval(
+  approval: OpportunitySubmissionApproval
+): OpportunitySubmissionApproval {
+  return { ...approval }
+}
+
+function cloneOpportunitySubmissionChecklistItem(
+  item: OpportunitySubmissionChecklistItem
+): OpportunitySubmissionChecklistItem {
+  return { ...item }
+}
+
+function cloneRecordedOpportunitySubmission(
+  submission: RecordedOpportunitySubmission
+): RecordedOpportunitySubmission {
+  return { ...submission }
+}
+
+function cloneOpportunitySubmission(
+  submission: OpportunitySubmissionRecord
+): OpportunitySubmissionRecord {
+  return {
+    ...submission,
+    approvals: submission.approvals.map(cloneOpportunitySubmissionApproval),
+    checklistItems: submission.checklistItems.map(
+      cloneOpportunitySubmissionChecklistItem
+    ),
+    submission: submission.submission
+      ? cloneRecordedOpportunitySubmission(submission.submission)
+      : null,
   }
 }
 
@@ -578,14 +850,150 @@ function createDefaultOpportunityAssessment(
   }
 }
 
+function getSubmissionChecklistRequired(
+  definition: SubmissionChecklistDefinition,
+  review: TenderIntakeReview | undefined
+) {
+  if (definition.requirementRule === "bid-security") {
+    return review?.tenderCostsAndSecurity.bidSecurityRequired ?? false
+  }
+
+  if (definition.requirementRule === "soft-copy") {
+    return review?.submissionInstructions.softCopyRequired ?? false
+  }
+
+  return true
+}
+
+function createDefaultSubmissionApprovals(
+  lastUpdated: string
+): OpportunitySubmissionApproval[] {
+  return submissionApprovalDefinitions.map((definition) => ({
+    id: definition.id,
+    status: "Pending",
+    reviewerName: definition.defaultReviewerName,
+    reviewDate: "",
+    notes: "",
+    updatedAt: lastUpdated,
+  }))
+}
+
+function createDefaultSubmissionChecklistItems(
+  lastUpdated: string,
+  review: TenderIntakeReview | undefined
+): OpportunitySubmissionChecklistItem[] {
+  return submissionChecklistDefinitions.map((definition) => ({
+    id: definition.id,
+    required: getSubmissionChecklistRequired(definition, review),
+    completed: false,
+    owner: definition.defaultOwner,
+    notes: "",
+    updatedAt: lastUpdated,
+  }))
+}
+
+function createDefaultOpportunitySubmission(
+  opportunityId: string,
+  lastUpdated: string,
+  review: TenderIntakeReview | undefined
+): OpportunitySubmissionRecord {
+  return {
+    opportunityId,
+    lastUpdated,
+    approvals: createDefaultSubmissionApprovals(lastUpdated),
+    checklistItems: createDefaultSubmissionChecklistItems(lastUpdated, review),
+    readyMarkedAt: null,
+    submission: null,
+  }
+}
+
+function normalizeSubmissionApprovals(
+  approvals: readonly OpportunitySubmissionApproval[],
+  lastUpdated: string
+): OpportunitySubmissionApproval[] {
+  const approvalById = new Map(
+    approvals.map((approval) => [approval.id, approval])
+  )
+
+  return submissionApprovalDefinitions.map((definition) => {
+    const approval = approvalById.get(definition.id)
+
+    return approval
+      ? cloneOpportunitySubmissionApproval(approval)
+      : {
+          id: definition.id,
+          status: "Pending",
+          reviewerName: definition.defaultReviewerName,
+          reviewDate: "",
+          notes: "",
+          updatedAt: lastUpdated,
+        }
+  })
+}
+
+function normalizeSubmissionChecklistItems(
+  items: readonly OpportunitySubmissionChecklistItem[],
+  lastUpdated: string,
+  review: TenderIntakeReview | undefined
+): OpportunitySubmissionChecklistItem[] {
+  const itemById = new Map(items.map((item) => [item.id, item]))
+
+  return submissionChecklistDefinitions.map((definition) => {
+    const item = itemById.get(definition.id)
+
+    return item
+      ? {
+          ...cloneOpportunitySubmissionChecklistItem(item),
+          required: getSubmissionChecklistRequired(definition, review),
+        }
+      : {
+          id: definition.id,
+          required: getSubmissionChecklistRequired(definition, review),
+          completed: false,
+          owner: definition.defaultOwner,
+          notes: "",
+          updatedAt: lastUpdated,
+        }
+  })
+}
+
+function normalizeOpportunitySubmission(
+  submission: OpportunitySubmissionRecord,
+  lastUpdated: string,
+  review: TenderIntakeReview | undefined
+): OpportunitySubmissionRecord {
+  return {
+    ...cloneOpportunitySubmission(submission),
+    approvals: normalizeSubmissionApprovals(submission.approvals, lastUpdated),
+    checklistItems: normalizeSubmissionChecklistItems(
+      submission.checklistItems,
+      lastUpdated,
+      review
+    ),
+  }
+}
+
 function createDefaultDemoOpportunityState(): DemoOpportunityStoreState {
+  const opportunities = activeOpportunities.map(cloneOpportunity)
+  const intakeReviews = tenderIntakeReviews.map(cloneTenderIntakeReview)
+  const reviewByOpportunityId = new Map(
+    intakeReviews.map((review) => [review.opportunityId, review])
+  )
+
   return {
     version: 1,
-    opportunities: activeOpportunities.map(cloneOpportunity),
-    intakeReviews: tenderIntakeReviews.map(cloneTenderIntakeReview),
+    opportunities,
+    intakeReviews,
     complianceReviews: [],
-    assessments: activeOpportunities.map((opportunity) =>
+    assessments: opportunities.map((opportunity) =>
       createDefaultOpportunityAssessment(opportunity.id, opportunity.lastUpdated)
+    ),
+    submissions: opportunities.map((opportunity) =>
+      createDefaultOpportunitySubmission(
+        opportunity.id,
+        opportunity.lastUpdated,
+        reviewByOpportunityId.get(opportunity.id)
+      )
     ),
   }
 }
@@ -891,6 +1299,96 @@ function isOpportunityAssessmentRecord(
   )
 }
 
+function isSubmissionApprovalId(
+  value: unknown
+): value is SubmissionApprovalId {
+  return (
+    isString(value) &&
+    (submissionApprovalIds as readonly string[]).includes(value)
+  )
+}
+
+function isSubmissionApprovalStatus(
+  value: unknown
+): value is SubmissionApprovalStatus {
+  return (
+    isString(value) &&
+    (submissionApprovalStatuses as readonly string[]).includes(value)
+  )
+}
+
+function isOpportunitySubmissionApproval(
+  value: unknown
+): value is OpportunitySubmissionApproval {
+  return (
+    isRecord(value) &&
+    isSubmissionApprovalId(value.id) &&
+    isSubmissionApprovalStatus(value.status) &&
+    isString(value.reviewerName) &&
+    isString(value.reviewDate) &&
+    isString(value.notes) &&
+    isString(value.updatedAt)
+  )
+}
+
+function isSubmissionChecklistItemId(
+  value: unknown
+): value is SubmissionChecklistItemId {
+  return (
+    isString(value) &&
+    (submissionChecklistItemIds as readonly string[]).includes(value)
+  )
+}
+
+function isOpportunitySubmissionChecklistItem(
+  value: unknown
+): value is OpportunitySubmissionChecklistItem {
+  return (
+    isRecord(value) &&
+    isSubmissionChecklistItemId(value.id) &&
+    isBoolean(value.required) &&
+    isBoolean(value.completed) &&
+    isOpportunityOwner(value.owner) &&
+    isString(value.notes) &&
+    isString(value.updatedAt)
+  )
+}
+
+function isRecordedOpportunitySubmission(
+  value: unknown
+): value is RecordedOpportunitySubmission {
+  return (
+    isRecord(value) &&
+    isString(value.submissionMethod) &&
+    isString(value.submittedBy) &&
+    isString(value.submissionDate) &&
+    isString(value.submissionTime) &&
+    isString(value.receivingOfficer) &&
+    isString(value.acknowledgementNumber) &&
+    isString(value.submissionNotes) &&
+    isString(value.receiptFilename) &&
+    isString(value.photographFilename) &&
+    isString(value.recordedAt)
+  )
+}
+
+function isOpportunitySubmissionRecord(
+  value: unknown
+): value is OpportunitySubmissionRecord {
+  return (
+    isRecord(value) &&
+    isString(value.opportunityId) &&
+    isString(value.lastUpdated) &&
+    Array.isArray(value.approvals) &&
+    value.approvals.every(isOpportunitySubmissionApproval) &&
+    Array.isArray(value.checklistItems) &&
+    value.checklistItems.every(isOpportunitySubmissionChecklistItem) &&
+    (value.readyMarkedAt === null || isString(value.readyMarkedAt)) &&
+    (value.submission === null ||
+      isRecordedOpportunitySubmission(value.submission))
+  )
+}
+
 function parseStoredState(value: string): DemoOpportunityStoreState | null {
   try {
     const parsed: unknown = JSON.parse(value)
@@ -903,6 +1401,7 @@ function parseStoredState(value: string): DemoOpportunityStoreState | null {
     const intakeReviews = parsed.intakeReviews
     const complianceReviews = parsed.complianceReviews
     const assessments = parsed.assessments
+    const submissions = parsed.submissions
 
     if (!Array.isArray(opportunities) || !Array.isArray(intakeReviews)) {
       return null
@@ -924,6 +1423,11 @@ function parseStoredState(value: string): DemoOpportunityStoreState | null {
             .filter(isOpportunityAssessmentRecord)
             .map(cloneOpportunityAssessment)
         : [],
+      submissions: Array.isArray(submissions)
+        ? submissions
+            .filter(isOpportunitySubmissionRecord)
+            .map(cloneOpportunitySubmission)
+        : [],
     })
   } catch {
     return null
@@ -944,6 +1448,10 @@ function normalizeState(
     string,
     OpportunityAssessmentRecord
   >()
+  const submissionByOpportunityId = new Map<
+    string,
+    OpportunitySubmissionRecord
+  >()
 
   state.complianceReviews.forEach((review) => {
     if (!complianceReviewByOpportunityId.has(review.opportunityId)) {
@@ -963,6 +1471,15 @@ function normalizeState(
     }
   })
 
+  state.submissions.forEach((submission) => {
+    if (!submissionByOpportunityId.has(submission.opportunityId)) {
+      submissionByOpportunityId.set(
+        submission.opportunityId,
+        cloneOpportunitySubmission(submission)
+      )
+    }
+  })
+
   const opportunities = [
     ...state.opportunities.map(cloneOpportunity),
     ...defaults.opportunities
@@ -972,16 +1489,20 @@ function normalizeState(
   const normalizedOpportunityIds = new Set(
     opportunities.map((opportunity) => opportunity.id)
   )
+  const intakeReviews = [
+    ...state.intakeReviews.map(cloneTenderIntakeReview),
+    ...defaults.intakeReviews
+      .filter((review) => !reviewIds.has(review.opportunityId))
+      .map(cloneTenderIntakeReview),
+  ]
+  const reviewByOpportunityId = new Map(
+    intakeReviews.map((review) => [review.opportunityId, review])
+  )
 
   return {
     version: 1,
     opportunities,
-    intakeReviews: [
-      ...state.intakeReviews.map(cloneTenderIntakeReview),
-      ...defaults.intakeReviews
-        .filter((review) => !reviewIds.has(review.opportunityId))
-        .map(cloneTenderIntakeReview),
-    ],
+    intakeReviews,
     complianceReviews: Array.from(complianceReviewByOpportunityId.values()),
     assessments: [
       ...Array.from(assessmentByOpportunityId.values()).filter((assessment) =>
@@ -998,6 +1519,21 @@ function normalizeState(
           )
         ),
     ],
+    submissions: opportunities.map((opportunity) => {
+      const existingSubmission = submissionByOpportunityId.get(opportunity.id)
+      const review = reviewByOpportunityId.get(opportunity.id)
+
+      return normalizeOpportunitySubmission(
+        existingSubmission ??
+          createDefaultOpportunitySubmission(
+            opportunity.id,
+            opportunity.lastUpdated,
+            review
+          ),
+        opportunity.lastUpdated,
+        review
+      )
+    }),
   }
 }
 
@@ -1105,6 +1641,9 @@ function archiveOpportunity(opportunityId: string) {
     assessments: state.assessments.filter(
       (assessment) => assessment.opportunityId !== opportunityId
     ),
+    submissions: state.submissions.filter(
+      (submission) => submission.opportunityId !== opportunityId
+    ),
   }))
 }
 
@@ -1193,6 +1732,21 @@ function getExistingAssessment(
   )
 }
 
+function getExistingSubmission(
+  state: DemoOpportunityStoreState,
+  opportunityId: string,
+  lastUpdated: string
+) {
+  const review = state.intakeReviews.find(
+    (item) => item.opportunityId === opportunityId
+  )
+  const submission =
+    state.submissions.find((item) => item.opportunityId === opportunityId) ??
+    createDefaultOpportunitySubmission(opportunityId, lastUpdated, review)
+
+  return normalizeOpportunitySubmission(submission, lastUpdated, review)
+}
+
 function getExistingRequirementOverride(
   review: OpportunityComplianceReviewRecord,
   requirementId: string,
@@ -1230,6 +1784,16 @@ function upsertAssessmentRecord(
   return [
     cloneOpportunityAssessment(assessment),
     ...assessments.filter((item) => item.opportunityId !== assessment.opportunityId),
+  ]
+}
+
+function upsertSubmissionRecord(
+  submissions: readonly OpportunitySubmissionRecord[],
+  submission: OpportunitySubmissionRecord
+) {
+  return [
+    cloneOpportunitySubmission(submission),
+    ...submissions.filter((item) => item.opportunityId !== submission.opportunityId),
   ]
 }
 
@@ -1690,6 +2254,270 @@ function deleteAssessmentTask(
   return { lastUpdated }
 }
 
+function getRequiredApprovalIds() {
+  return submissionApprovalDefinitions.map((definition) => definition.id)
+}
+
+function getPrerequisiteApprovalIds() {
+  return submissionApprovalDefinitions
+    .filter((definition) => definition.id !== "managing-director")
+    .map((definition) => definition.id)
+}
+
+function requiredApprovalsAreApproved(
+  approvals: readonly OpportunitySubmissionApproval[]
+) {
+  const approvedApprovalIds = new Set(
+    approvals
+      .filter((approval) => approval.status === "Approved")
+      .map((approval) => approval.id)
+  )
+
+  return getRequiredApprovalIds().every((approvalId) =>
+    approvedApprovalIds.has(approvalId)
+  )
+}
+
+function prerequisiteApprovalsAreApproved(
+  approvals: readonly OpportunitySubmissionApproval[]
+) {
+  const approvedApprovalIds = new Set(
+    approvals
+      .filter((approval) => approval.status === "Approved")
+      .map((approval) => approval.id)
+  )
+
+  return getPrerequisiteApprovalIds().every((approvalId) =>
+    approvedApprovalIds.has(approvalId)
+  )
+}
+
+function requiredChecklistItemsAreCompleted(
+  checklistItems: readonly OpportunitySubmissionChecklistItem[]
+) {
+  return checklistItems
+    .filter((item) => item.required)
+    .every((item) => item.completed)
+}
+
+function saveSubmissionApproval(
+  opportunityId: string,
+  update: OpportunitySubmissionApprovalUpdate
+): DemoOpportunityUpdateResult {
+  const lastUpdated = getDateInputValue(new Date())
+
+  setState((state) => {
+    const submission = getExistingSubmission(state, opportunityId, lastUpdated)
+
+    if (update.status === "Rejected" && update.notes.trim().length === 0) {
+      return state
+    }
+
+    if (
+      update.id === "managing-director" &&
+      update.status !== "Pending" &&
+      !prerequisiteApprovalsAreApproved(submission.approvals)
+    ) {
+      return state
+    }
+
+    const nextApproval: OpportunitySubmissionApproval = {
+      id: update.id,
+      status: update.status,
+      reviewerName: update.reviewerName.trim(),
+      reviewDate: update.reviewDate,
+      notes: update.notes.trim(),
+      updatedAt: lastUpdated,
+    }
+    const nextChecklistItems = submission.checklistItems.map((item) =>
+      item.id === "final-director-approval-completed" &&
+      update.id === "managing-director" &&
+      update.status === "Approved"
+        ? {
+            ...item,
+            completed: true,
+            updatedAt: lastUpdated,
+          }
+        : item
+    )
+    const nextSubmission: OpportunitySubmissionRecord = {
+      ...cloneOpportunitySubmission(submission),
+      lastUpdated,
+      approvals: submission.approvals.map((approval) =>
+        approval.id === update.id ? nextApproval : approval
+      ),
+      checklistItems: nextChecklistItems,
+      readyMarkedAt:
+        update.status === "Approved" ? submission.readyMarkedAt : null,
+    }
+
+    return {
+      ...state,
+      submissions: upsertSubmissionRecord(state.submissions, nextSubmission),
+      opportunities:
+        update.status === "Approved"
+          ? state.opportunities
+          : state.opportunities.map((opportunity) =>
+              opportunity.id === opportunityId &&
+              opportunity.stage === "Ready to Submit"
+                ? {
+                    ...opportunity,
+                    stage: "Awaiting Approval",
+                    readiness: Math.min(opportunity.readiness, 89),
+                    lastUpdated,
+                  }
+                : opportunity
+            ),
+    }
+  })
+
+  return { lastUpdated }
+}
+
+function saveSubmissionChecklistItem(
+  opportunityId: string,
+  update: OpportunitySubmissionChecklistItemUpdate
+): DemoOpportunityUpdateResult {
+  const lastUpdated = getDateInputValue(new Date())
+
+  setState((state) => {
+    const submission = getExistingSubmission(state, opportunityId, lastUpdated)
+    const nextSubmission: OpportunitySubmissionRecord = {
+      ...cloneOpportunitySubmission(submission),
+      lastUpdated,
+      checklistItems: submission.checklistItems.map((item) =>
+        item.id === update.id
+          ? {
+              ...item,
+              completed: update.completed ?? item.completed,
+              owner: update.owner ?? item.owner,
+              notes:
+                update.notes === undefined ? item.notes : update.notes.trim(),
+              updatedAt: lastUpdated,
+            }
+          : item
+      ),
+      readyMarkedAt:
+        update.completed === false ? null : submission.readyMarkedAt,
+    }
+
+    return {
+      ...state,
+      submissions: upsertSubmissionRecord(state.submissions, nextSubmission),
+      opportunities:
+        update.completed === false
+          ? state.opportunities.map((opportunity) =>
+              opportunity.id === opportunityId &&
+              opportunity.stage === "Ready to Submit"
+                ? {
+                    ...opportunity,
+                    stage: "Awaiting Approval",
+                    readiness: Math.min(opportunity.readiness, 89),
+                    lastUpdated,
+                  }
+                : opportunity
+            )
+          : state.opportunities,
+    }
+  })
+
+  return { lastUpdated }
+}
+
+function markOpportunityReadyForSubmission(
+  opportunityId: string
+): DemoOpportunityUpdateResult {
+  const lastUpdated = getDateInputValue(new Date())
+
+  setState((state) => {
+    const submission = getExistingSubmission(state, opportunityId, lastUpdated)
+
+    if (
+      !requiredApprovalsAreApproved(submission.approvals) ||
+      !requiredChecklistItemsAreCompleted(submission.checklistItems)
+    ) {
+      return state
+    }
+
+    const nextSubmission: OpportunitySubmissionRecord = {
+      ...cloneOpportunitySubmission(submission),
+      lastUpdated,
+      readyMarkedAt: lastUpdated,
+    }
+
+    return {
+      ...state,
+      submissions: upsertSubmissionRecord(state.submissions, nextSubmission),
+      opportunities: state.opportunities.map((opportunity) =>
+        opportunity.id === opportunityId
+          ? {
+              ...opportunity,
+              stage: "Ready to Submit",
+              readiness: 90,
+              lastUpdated,
+            }
+          : opportunity
+      ),
+    }
+  })
+
+  return { lastUpdated }
+}
+
+function recordOpportunitySubmission(
+  opportunityId: string,
+  input: OpportunitySubmissionRecordInput
+): DemoOpportunityUpdateResult {
+  const lastUpdated = getDateInputValue(new Date())
+
+  setState((state) => {
+    const submission = getExistingSubmission(state, opportunityId, lastUpdated)
+
+    if (
+      !requiredApprovalsAreApproved(submission.approvals) ||
+      !requiredChecklistItemsAreCompleted(submission.checklistItems)
+    ) {
+      return state
+    }
+
+    const nextSubmission: OpportunitySubmissionRecord = {
+      ...cloneOpportunitySubmission(submission),
+      lastUpdated,
+      readyMarkedAt: submission.readyMarkedAt ?? lastUpdated,
+      submission: {
+        submissionMethod: input.submissionMethod.trim(),
+        submittedBy: input.submittedBy.trim(),
+        submissionDate: input.submissionDate,
+        submissionTime: input.submissionTime,
+        receivingOfficer: input.receivingOfficer.trim(),
+        acknowledgementNumber: input.acknowledgementNumber.trim(),
+        submissionNotes: input.submissionNotes.trim(),
+        receiptFilename: input.receiptFilename.trim(),
+        photographFilename: input.photographFilename.trim(),
+        recordedAt: lastUpdated,
+      },
+    }
+
+    return {
+      ...state,
+      submissions: upsertSubmissionRecord(state.submissions, nextSubmission),
+      opportunities: state.opportunities.map((opportunity) =>
+        opportunity.id === opportunityId
+          ? {
+              ...opportunity,
+              stage: "Submitted",
+              readiness: 100,
+              submittedAt: input.submissionDate,
+              lastUpdated,
+            }
+          : opportunity
+      ),
+    }
+  })
+
+  return { lastUpdated }
+}
+
 function stageDemoTenderUpload(upload: DemoTenderUploadInput) {
   const uploadedDate = getDateInputValue(new Date())
   const opportunity: Opportunity = {
@@ -1798,6 +2626,10 @@ export function useDemoOpportunityStore() {
     saveAssessmentDecision,
     upsertAssessmentTask,
     deleteAssessmentTask,
+    saveSubmissionApproval,
+    saveSubmissionChecklistItem,
+    markOpportunityReadyForSubmission,
+    recordOpportunitySubmission,
     stageDemoTenderUpload,
   }
 }

@@ -23,6 +23,7 @@ export const opportunityStages = [
   "Technical Review",
   "Pricing Review",
   "Awaiting Approval",
+  "Ready to Submit",
   "On Hold",
   "Declined",
   "Submitted",

@@ -86,6 +86,7 @@ import {
   getToday,
   stageStyles,
 } from "@/components/opportunities/opportunity-utils"
+import { OpportunityWorkflowNav } from "@/components/opportunities/opportunity-workflow-nav"
 
 type ToastState = {
   tone: "success" | "error"
@@ -725,7 +726,7 @@ export function AssessmentClient({ opportunityId }: { opportunityId: string }) {
           <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-600">
             {agency}
           </p>
-          <WorkflowNav opportunityId={opportunityId} active="assessment" />
+          <OpportunityWorkflowNav opportunityId={opportunityId} active="assessment" />
         </div>
         <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:min-w-[39rem] xl:grid-cols-4">
           <HeaderMetric label="Submission deadline">
@@ -868,58 +869,6 @@ export function AssessmentClient({ opportunityId }: { opportunityId: string }) {
         </div>
       ) : null}
     </div>
-  )
-}
-
-function WorkflowNav({
-  opportunityId,
-  active,
-}: {
-  opportunityId: string
-  active: "record" | "intake" | "assessment" | "compliance"
-}) {
-  const items = [
-    { id: "record", label: "Record", href: `/opportunities/${opportunityId}` },
-    {
-      id: "intake",
-      label: "Intake Review",
-      href: `/opportunities/${opportunityId}/intake-review`,
-    },
-    {
-      id: "assessment",
-      label: "Assessment",
-      href: `/opportunities/${opportunityId}/assessment`,
-    },
-    {
-      id: "compliance",
-      label: "Compliance Review",
-      href: `/opportunities/${opportunityId}/compliance-review`,
-    },
-  ] as const
-
-  return (
-    <nav
-      aria-label="Opportunity workflow"
-      className="mt-3 flex min-w-0 flex-wrap gap-2"
-    >
-      {items.map((item) => (
-        <Button
-          key={item.id}
-          variant={active === item.id ? "default" : "outline"}
-          nativeButton={false}
-          className={cn(
-            "rounded-lg",
-            active === item.id
-              ? "bg-slate-950 hover:bg-slate-800"
-              : "border-zinc-200 bg-white"
-          )}
-          aria-current={active === item.id ? "page" : undefined}
-          render={<Link href={item.href} />}
-        >
-          {item.label}
-        </Button>
-      ))}
-    </nav>
   )
 }
 
