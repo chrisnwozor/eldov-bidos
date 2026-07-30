@@ -1,0 +1,4 @@
+interface:
+  display_name: "Eldov UI Design"
+  short_description: "Enterprise UI guidance for Eldov BidOS"
+  default_prompt: "Use $eldov-ui-design to redesign an Eldov BidOS page with polished enterprise UI."
