@@ -16,6 +16,7 @@ export type DashboardMetric = {
 export const opportunityStages = [
   "Intake",
   "Intake Review",
+  "Assessment",
   "Qualification",
   "Compliance Pack",
   "Technical Review",
@@ -101,6 +102,73 @@ export type Opportunity = {
   description: string
 }
 
+export type IntakeReviewDocument = {
+  fileName: string
+  fileType: string
+  uploadSource: string
+  uploadedDate: string
+  previewPath: string
+  pageCount: number
+}
+
+export type TenderLot = {
+  id: string
+  lotNumber: string
+  projectTitle: string
+  location: string
+}
+
+export type EligibilityRequirement = {
+  id: string
+  label: string
+  mandatory: boolean
+  notes: string
+}
+
+export type TenderIntakeReview = {
+  opportunityId: string
+  document: IntakeReviewDocument
+  status: "In progress" | "Complete"
+  stage: "Intake Review" | "Assessment"
+  readiness: number
+  completionPercentage: number
+  tenderIdentity: {
+    tenderTitle: string
+    procuringAgency: string
+    tenderReference: string
+    procurementType: string
+    source: string
+  }
+  importantDates: {
+    publicationDate: string
+    collectionDeadline: string
+    submissionDeadline: string
+    bidOpeningDate: string
+  }
+  projectInformation: {
+    category: string
+    description: string
+    projectLocation: string
+    estimatedValue: string
+    currency: CurrencyCode
+  }
+  lots: TenderLot[]
+  tenderCostsAndSecurity: {
+    tenderDocumentFee: string
+    bidSecurityRequired: boolean
+    bidSecurityAmountOrPercentage: string
+  }
+  submissionInstructions: {
+    submissionMethod: string
+    submissionAddress: string
+    numberOfEnvelopes: string
+    numberOfHardCopies: string
+    softCopyRequired: boolean
+    packagingNotes: string
+  }
+  eligibilityRequirements: EligibilityRequirement[]
+}
+
 export type AttentionTone = "critical" | "warning" | "review"
 
 export type AttentionItem = {
@@ -115,6 +183,190 @@ export type AttentionItem = {
 }
 
 // Development note: mock data is temporary and centralized here until persistence, auth, and cloud services are added.
+// Intake review values below are manually reviewed demo data from the bundled Rivers tender image.
+// Persistence and AI/OCR extraction are intentionally deferred until later product work.
+export const riversStateTenderOpportunityId =
+  "opp-rivers-state-ministry-of-works-intake-review-demo"
+
+export const riversStateTenderIntakeReview: TenderIntakeReview = {
+  opportunityId: riversStateTenderOpportunityId,
+  status: "In progress",
+  stage: "Intake Review",
+  readiness: 0,
+  completionPercentage: 92,
+  document: {
+    fileName: "tender1.jpg",
+    fileType: "JPEG image",
+    uploadSource: "Local staff upload (temporary demo)",
+    uploadedDate: "2026-07-30",
+    previewPath: "/demo-documents/rivers-state-ministry-of-works-tender.jpg",
+    pageCount: 1,
+  },
+  tenderIdentity: {
+    tenderTitle:
+      "Invitation to Prequalification/Technical and Commercial Tenders",
+    procuringAgency: "Rivers State Ministry of Works",
+    tenderReference: "RSMW/WORKS/2025/PREQ-DEMO",
+    procurementType: "Prequalification / Technical and Commercial Tender",
+    source: "State Procurement Notice",
+  },
+  importantDates: {
+    publicationDate: "2025-03-21",
+    collectionDeadline: "2025-04-03",
+    submissionDeadline: "2025-04-04T12:00",
+    bidOpeningDate: "2025-04-04T12:00",
+  },
+  projectInformation: {
+    category: "Civil Works",
+    description:
+      "Rivers State Ministry of Works tender covering shoreline protection, reclamation, and Secretariat Complex renovation works across multiple lots.",
+    projectLocation: "Port Harcourt and selected Rivers State communities",
+    estimatedValue: "Not stated in reviewed notice",
+    currency: "NGN",
+  },
+  lots: [
+    {
+      id: "lot-a",
+      lotNumber: "A",
+      projectTitle:
+        "Construction of 4.8km Reinforced Concrete Shoreline Protection and Reclamation in Opobo/Nkoro L.G.A.",
+      location: "Queenstown and Epellema-Iloma-Minima Communities",
+    },
+    {
+      id: "lot-b1",
+      lotNumber: "B1",
+      projectTitle:
+        "Construction of 2.5km Shoreline Protection and Reclamation in Ogba/Egbema/Ndoni L.G.A.",
+      location: "Ndoni/Onukwu/Isiukwu/Ase-Azaga Communities",
+    },
+    {
+      id: "lot-b2",
+      lotNumber: "B2",
+      projectTitle:
+        "Construction of 2.5km Shoreline Protection and Reclamation in Ogba/Egbema/Ndoni L.G.A.",
+      location: "Utuechi/Obiofu/Isala/Ani-Eze/Oduguri Communities",
+    },
+    {
+      id: "lot-c",
+      lotNumber: "C",
+      projectTitle:
+        "Renovation, Retrofitting and Furnishing of Rivers State Government Secretariat Complex",
+      location: "Rivers State Government Secretariat, Port Harcourt",
+    },
+  ],
+  tenderCostsAndSecurity: {
+    tenderDocumentFee: "NGN 5,000,000",
+    bidSecurityRequired: false,
+    bidSecurityAmountOrPercentage: "Not stated in reviewed notice",
+  },
+  submissionInstructions: {
+    submissionMethod: "Physical submission",
+    submissionAddress:
+      "Office of the Permanent Secretary, 5th Floor, Podium Block, State Secretariat Complex, Port Harcourt, Rivers State.",
+    numberOfEnvelopes: "3",
+    numberOfHardCopies: "Hard copies required; exact copy count not stated",
+    softCopyRequired: true,
+    packagingNotes:
+      "Envelope 1: Pre-qualification/Technical/Financial Capability. Envelope 2: Commercial Priced Bid. Envelope 3: larger main envelope containing Envelopes 1 and 2, sealed and signed across seal points, with company name on the reverse side.",
+  },
+  eligibilityRequirements: [
+    {
+      id: "cac-registration",
+      label: "CAC registration",
+      mandatory: true,
+      notes:
+        "Include Certificate of Incorporation, Memorandum and Articles of Association, CAC Forms C07/C02 or CAC Form 1.1.",
+    },
+    {
+      id: "tax-clearance",
+      label: "Tax Clearance Certificate",
+      mandatory: true,
+      notes:
+        "Provide evidence of payment of company tax and returns for the last three years.",
+    },
+    {
+      id: "pencom-compliance",
+      label: "PENCOM compliance",
+      mandatory: true,
+      notes: "Confirm current certificate before compliance pack assembly.",
+    },
+    {
+      id: "itf-compliance",
+      label: "ITF compliance",
+      mandatory: true,
+      notes: "Confirm current certificate before compliance pack assembly.",
+    },
+    {
+      id: "nsitf-compliance",
+      label: "NSITF compliance",
+      mandatory: true,
+      notes: "Confirm current certificate before compliance pack assembly.",
+    },
+    {
+      id: "procurement-registration",
+      label: "BPP or state procurement registration",
+      mandatory: true,
+      notes:
+        "Tender references Rivers State Bureau on Public Procurement and Rivers State Contractors Registration Service.",
+    },
+    {
+      id: "audited-financials",
+      label: "Audited financial statements",
+      mandatory: true,
+      notes: "Provide latest audited financial returns or statements.",
+    },
+    {
+      id: "bank-reference",
+      label: "Bank reference",
+      mandatory: true,
+      notes: "Include a current bank reference letter.",
+    },
+    {
+      id: "similar-projects",
+      label: "Similar project evidence",
+      mandatory: true,
+      notes:
+        "Include awards, job completion certificates and photographs for similar jobs executed in the past seven years.",
+    },
+    {
+      id: "key-staff-cvs",
+      label: "Key staff CVs",
+      mandatory: true,
+      notes:
+        "Attach CVs with academic and professional certificates showing at least three years of employment with the firm.",
+    },
+    {
+      id: "equipment-evidence",
+      label: "Equipment evidence",
+      mandatory: true,
+      notes: "Provide proof of ownership or lease for plants and equipment.",
+    },
+    {
+      id: "anti-corruption-policy",
+      label: "Anti-corruption policy",
+      mandatory: true,
+      notes: "Tender asks for an anti-corruption policy.",
+    },
+    {
+      id: "sworn-affidavit",
+      label: "Sworn affidavit",
+      mandatory: true,
+      notes:
+        "Add sworn affidavit to the checklist for Nigerian procurement due diligence.",
+    },
+  ],
+}
+
+export const tenderIntakeReviews = [
+  riversStateTenderIntakeReview,
+] as const satisfies readonly TenderIntakeReview[]
+
+export function getTenderIntakeReviewByOpportunityId(opportunityId: string) {
+  return tenderIntakeReviews.find(
+    (review) => review.opportunityId === opportunityId
+  )
+}
+
 export const dashboardMetrics = [
   {
     id: "active-opportunities",
@@ -151,6 +403,29 @@ export const dashboardMetrics = [
 ] as const satisfies readonly DashboardMetric[]
 
 export const activeOpportunities = [
+  {
+    id: riversStateTenderOpportunityId,
+    reference: "RSMW/WORKS/2025/PREQ-DEMO",
+    title: "Pending document review",
+    agency: "Rivers State Ministry of Works",
+    lotNumber: "Multiple lots",
+    category: "Civil Works",
+    source: "State Procurement Notice",
+    publicationDate: "2025-03-21",
+    deadline: "2025-04-04",
+    stage: "Intake Review",
+    readiness: 0,
+    owner: "Unassigned",
+    estimatedValue: 0,
+    currency: "NGN",
+    value: "Pending review",
+    location: "Rivers State",
+    lastUpdated: "2026-07-30",
+    uploadedFileName: "tender1.jpg",
+    isTemporary: true,
+    description:
+      "Temporary Rivers State tender upload awaiting manual intake review. Demo data only; persistence and AI extraction will be connected later.",
+  },
   {
     id: "opp-lsw-bridge-access",
     reference: "LSMWI/BRG/2026/014",

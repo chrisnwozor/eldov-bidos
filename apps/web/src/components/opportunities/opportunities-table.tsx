@@ -5,6 +5,7 @@ import {
   ArchiveIcon,
   ArrowDownIcon,
   ArrowUpIcon,
+  ClipboardCheckIcon,
   CopyIcon,
   EyeIcon,
   FileTextIcon,
@@ -71,12 +72,16 @@ export function OpportunitiesTable({
 }) {
   const router = useRouter()
 
-  function navigateToOpportunity(opportunity: Opportunity) {
-    if (opportunity.isTemporary) {
-      return
+  function getOpportunityHref(opportunity: Opportunity) {
+    if (opportunity.stage === "Intake Review") {
+      return `/opportunities/${opportunity.id}/intake-review`
     }
 
-    router.push(`/opportunities/${opportunity.id}`)
+    return `/opportunities/${opportunity.id}`
+  }
+
+  function navigateToOpportunity(opportunity: Opportunity) {
+    router.push(getOpportunityHref(opportunity))
   }
 
   function handleRowKeyDown(
@@ -189,7 +194,8 @@ export function OpportunitiesTable({
                 const deadlineIsCritical =
                   Boolean(opportunity.deadline) &&
                   (deadlineStatus === "Overdue" || deadlineStatus === "Urgent")
-                const hasDetailRoute = !opportunity.isTemporary
+                const hasDetailRoute = true
+                const canReviewIntake = opportunity.stage === "Intake Review"
 
                 return (
                   <TableRow
@@ -347,7 +353,19 @@ export function OpportunitiesTable({
                         >
                           <MoreHorizontalIcon aria-hidden="true" />
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-44 rounded-lg">
+                          <DropdownMenuContent align="end" className="w-44 rounded-lg">
+                          {canReviewIntake ? (
+                            <DropdownMenuItem
+                              onClick={() =>
+                                router.push(
+                                  `/opportunities/${opportunity.id}/intake-review`
+                                )
+                              }
+                            >
+                              <ClipboardCheckIcon aria-hidden="true" />
+                              Review intake
+                            </DropdownMenuItem>
+                          ) : null}
                           <DropdownMenuItem
                             onClick={() => navigateToOpportunity(opportunity)}
                             disabled={!hasDetailRoute}

@@ -12,6 +12,7 @@ import {
 } from "lucide-react"
 
 import type { Opportunity } from "@/lib/mock-data"
+import { useDemoOpportunityStore } from "@/lib/demo-opportunity-store"
 import { Button } from "@/components/ui/button"
 import { AddOpportunityDialog } from "@/components/opportunities/add-opportunity-dialog"
 import type { AddOpportunityFormValues } from "@/components/opportunities/add-opportunity-dialog"
@@ -173,16 +174,17 @@ function sortByDeadline(
   })
 }
 
-export function OpportunitiesClient({
-  initialOpportunities,
-}: {
-  initialOpportunities: readonly Opportunity[]
-}) {
+export function OpportunitiesClient() {
   const today = useMemo(() => getToday(), [])
   const toastTimeoutRef = useRef<number | null>(null)
-  const [opportunities, setOpportunities] = useState<Opportunity[]>(() =>
-    initialOpportunities.map((opportunity) => ({ ...opportunity }))
-  )
+  const {
+    state,
+    isHydrated,
+    upsertOpportunity,
+    archiveOpportunity,
+    stageDemoTenderUpload,
+  } = useDemoOpportunityStore()
+  const opportunities = state.opportunities
   const [filters, setFilters] = useState<OpportunityFilters>(() =>
     getDefaultOpportunityFilters()
   )
@@ -244,12 +246,9 @@ export function OpportunitiesClient({
       description: values.description.trim(),
     }
 
-    setOpportunities((currentOpportunities) => [
-      newOpportunity,
-      ...currentOpportunities,
-    ])
+    upsertOpportunity(newOpportunity)
     setLocalActionMessage(
-      "Opportunity saved to local mock state. Persistence will be connected later."
+      "Opportunity saved to the local demo store."
     )
   }
 
@@ -265,17 +264,12 @@ export function OpportunitiesClient({
       lastUpdated: getDateInputValue(today),
     }
 
-    setOpportunities((currentOpportunities) => [
-      duplicate,
-      ...currentOpportunities,
-    ])
-    setLocalActionMessage("Opportunity duplicated in local mock state.")
+    upsertOpportunity(duplicate)
+    setLocalActionMessage("Opportunity duplicated in the local demo store.")
   }
 
   function handleArchiveOpportunity(opportunityId: string) {
-    setOpportunities((currentOpportunities) =>
-      currentOpportunities.filter((opportunity) => opportunity.id !== opportunityId)
-    )
+    archiveOpportunity(opportunityId)
     setLocalActionMessage("Opportunity archived locally for this session.")
   }
 
@@ -292,35 +286,7 @@ export function OpportunitiesClient({
   }
 
   function handleTenderUploadComplete(upload: CompletedTenderUpload) {
-    const uploadDate = getToday()
-    const uploadDateValue = getDateInputValue(uploadDate)
-    const uploadReference = `UPLOAD-${Date.now().toString(36).toUpperCase()}`
-    const newOpportunity: Opportunity = {
-      id: createOpportunityId(`pending document review ${upload.fileName}`),
-      reference: uploadReference,
-      title: "Pending document review",
-      agency: "Pending agency review",
-      category: "Unclassified",
-      source: upload.source,
-      publicationDate: uploadDateValue,
-      stage: "Intake Review",
-      readiness: 0,
-      owner: "Unassigned",
-      estimatedValue: 0,
-      currency: "NGN",
-      value: "Pending",
-      location: "Pending review",
-      lastUpdated: uploadDateValue,
-      uploadedFileName: upload.fileName,
-      isTemporary: true,
-      description:
-        "Temporary local upload awaiting document review and tender data extraction.",
-    }
-
-    setOpportunities((currentOpportunities) => [
-      newOpportunity,
-      ...currentOpportunities,
-    ])
+    stageDemoTenderUpload(upload)
     setLocalActionMessage(null)
     showSuccessToast("Tender uploaded and added to intake review")
   }
@@ -390,7 +356,7 @@ export function OpportunitiesClient({
         </div>
       ) : null}
 
-      {isLoading ? (
+      {!isHydrated || isLoading ? (
         <OpportunitiesTableSkeleton />
       ) : (
         <OpportunitiesTable
@@ -406,7 +372,7 @@ export function OpportunitiesClient({
       {hasActiveOpportunityFilters(filters) && filteredOpportunities.length > 0 ? (
         <p className="text-xs text-zinc-500">
           Filtered results are updated from centralized mock data in this
-          browser session.
+          browser session and persisted in localStorage.
         </p>
       ) : null}
 
