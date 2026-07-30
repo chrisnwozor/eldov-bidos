@@ -6,6 +6,7 @@ import type {
   CurrencyCode,
   EligibilityRequirement,
   Opportunity,
+  OpportunityOwner,
   ProcurementCategory,
   TenderIntakeReview,
   TenderLot,
@@ -14,6 +15,7 @@ import type {
 import {
   activeOpportunities,
   currencyCodes,
+  opportunityOwners,
   procurementCategories,
   riversStateTenderIntakeReview,
   riversStateTenderOpportunityId,
@@ -22,6 +24,170 @@ import {
 } from "@/lib/mock-data"
 
 const demoOpportunityStoreKey = "eldov-bidos-demo-opportunity-store-v1"
+
+export const assessmentCategoryIds = [
+  "mandatory-eligibility",
+  "similar-project-experience",
+  "technical-capability",
+  "staff-availability",
+  "equipment-availability",
+  "supplier-readiness",
+  "financial-capacity",
+  "deadline-feasibility",
+  "expected-profitability",
+  "operational-risk",
+  "strategic-value",
+] as const
+
+export type AssessmentCategoryId = (typeof assessmentCategoryIds)[number]
+
+export type AssessmentCategoryDefinition = {
+  id: AssessmentCategoryId
+  label: string
+  weight: number
+}
+
+export const assessmentCategories = [
+  { id: "mandatory-eligibility", label: "Mandatory eligibility", weight: 14 },
+  {
+    id: "similar-project-experience",
+    label: "Similar project experience",
+    weight: 10,
+  },
+  { id: "technical-capability", label: "Technical capability", weight: 10 },
+  { id: "staff-availability", label: "Staff availability", weight: 8 },
+  { id: "equipment-availability", label: "Equipment availability", weight: 8 },
+  { id: "supplier-readiness", label: "Supplier readiness", weight: 8 },
+  { id: "financial-capacity", label: "Financial capacity", weight: 12 },
+  { id: "deadline-feasibility", label: "Deadline feasibility", weight: 10 },
+  { id: "expected-profitability", label: "Expected profitability", weight: 8 },
+  { id: "operational-risk", label: "Operational risk", weight: 6 },
+  { id: "strategic-value", label: "Strategic value", weight: 6 },
+] as const satisfies readonly AssessmentCategoryDefinition[]
+
+export const assessmentRiskLevels = [
+  "Low",
+  "Medium",
+  "High",
+  "Critical",
+] as const
+
+export type AssessmentRiskLevel = (typeof assessmentRiskLevels)[number]
+
+export const assessmentItemStatuses = [
+  "Not Started",
+  "In Progress",
+  "Completed",
+] as const
+
+export type AssessmentItemStatus = (typeof assessmentItemStatuses)[number]
+
+export const managementDecisionStatuses = [
+  "Undecided",
+  "Pursue",
+  "Hold",
+  "Decline",
+] as const
+
+export const managementDecisionOutcomes = [
+  "Pursue",
+  "Hold",
+  "Decline",
+] as const
+
+export type ManagementDecisionStatus =
+  (typeof managementDecisionStatuses)[number]
+
+export type ManagementDecisionOutcome =
+  (typeof managementDecisionOutcomes)[number]
+
+export const bidTaskStatuses = [
+  "Not Started",
+  "In Progress",
+  "Blocked",
+  "Completed",
+] as const
+
+export type BidTaskStatus = (typeof bidTaskStatuses)[number]
+
+export const bidTaskPriorities = [
+  "Low",
+  "Medium",
+  "High",
+  "Critical",
+] as const
+
+export type BidTaskPriority = (typeof bidTaskPriorities)[number]
+
+export const bidTaskDepartments = [
+  "Procurement",
+  "Technical",
+  "Finance",
+  "Legal",
+  "Executive",
+  "Operations",
+  "Supply Chain",
+] as const
+
+export type BidTaskDepartment = (typeof bidTaskDepartments)[number]
+
+export type OpportunityAssessmentItem = {
+  categoryId: AssessmentCategoryId
+  score: number
+  notes: string
+  riskLevel: AssessmentRiskLevel
+  reviewer: OpportunityOwner
+  status: AssessmentItemStatus
+  updatedAt: string
+}
+
+export type OpportunityAssessmentDecision = {
+  status: ManagementDecisionStatus
+  reason: string
+  decisionMaker: OpportunityOwner | ""
+  decisionDate: string
+}
+
+export type OpportunityAssessmentTask = {
+  id: string
+  title: string
+  description: string
+  owner: OpportunityOwner
+  department: BidTaskDepartment
+  dueDate: string
+  priority: BidTaskPriority
+  relatedRequirement: string
+  status: BidTaskStatus
+  createdAt: string
+  updatedAt: string
+}
+
+export type OpportunityAssessmentRecord = {
+  opportunityId: string
+  lastUpdated: string
+  items: OpportunityAssessmentItem[]
+  decision: OpportunityAssessmentDecision
+  tasks: OpportunityAssessmentTask[]
+}
+
+export type OpportunityAssessmentDecisionUpdate = {
+  status: ManagementDecisionOutcome
+  reason: string
+  decisionMaker: OpportunityOwner
+  decisionDate: string
+}
+
+export type OpportunityAssessmentTaskUpdate = {
+  id?: string
+  title: string
+  description: string
+  owner: OpportunityOwner
+  department: BidTaskDepartment
+  dueDate: string
+  priority: BidTaskPriority
+  relatedRequirement: string
+  status: BidTaskStatus
+}
 
 export type TenderIntakeReviewDraftValues = {
   tenderTitle: string
@@ -61,6 +227,7 @@ export type DemoOpportunityStoreState = {
   opportunities: Opportunity[]
   intakeReviews: TenderIntakeReview[]
   complianceReviews: OpportunityComplianceReviewRecord[]
+  assessments: OpportunityAssessmentRecord[]
 }
 
 export type DemoOpportunityUpdateResult = {
@@ -160,12 +327,266 @@ function cloneOpportunityComplianceReview(
   }
 }
 
+function cloneOpportunityAssessmentItem(
+  item: OpportunityAssessmentItem
+): OpportunityAssessmentItem {
+  return { ...item }
+}
+
+function cloneOpportunityAssessmentTask(
+  task: OpportunityAssessmentTask
+): OpportunityAssessmentTask {
+  return { ...task }
+}
+
+function cloneOpportunityAssessment(
+  assessment: OpportunityAssessmentRecord
+): OpportunityAssessmentRecord {
+  return {
+    ...assessment,
+    decision: { ...assessment.decision },
+    items: assessment.items.map(cloneOpportunityAssessmentItem),
+    tasks: assessment.tasks.map(cloneOpportunityAssessmentTask),
+  }
+}
+
+function createDefaultAssessmentItems(
+  lastUpdated: string
+): OpportunityAssessmentItem[] {
+  const defaults: Record<
+    AssessmentCategoryId,
+    Omit<OpportunityAssessmentItem, "categoryId" | "updatedAt">
+  > = {
+    "mandatory-eligibility": {
+      score: 3,
+      notes:
+        "Core statutory documents are available; bank reference and current compliance evidence need final confirmation.",
+      riskLevel: "Medium",
+      reviewer: "Amina Okonkwo",
+      status: "In Progress",
+    },
+    "similar-project-experience": {
+      score: 4,
+      notes:
+        "Comparable public-sector delivery evidence exists for recent civil works and infrastructure packages.",
+      riskLevel: "Low",
+      reviewer: "Chika Eze",
+      status: "Completed",
+    },
+    "technical-capability": {
+      score: 4,
+      notes:
+        "Technical team can prepare a credible methodology once lot-specific work plans are confirmed.",
+      riskLevel: "Medium",
+      reviewer: "Musa Danladi",
+      status: "In Progress",
+    },
+    "staff-availability": {
+      score: 3,
+      notes:
+        "Key staff are mostly available, with one project manager allocation to confirm before pursuit approval.",
+      riskLevel: "Medium",
+      reviewer: "Amina Okonkwo",
+      status: "In Progress",
+    },
+    "equipment-availability": {
+      score: 3,
+      notes:
+        "Owned plant covers core scope; lease confirmations are required for specialist equipment.",
+      riskLevel: "Medium",
+      reviewer: "Chika Eze",
+      status: "In Progress",
+    },
+    "supplier-readiness": {
+      score: 3,
+      notes:
+        "Preferred suppliers have been identified, but quotations and validity periods are still pending.",
+      riskLevel: "Medium",
+      reviewer: "Tunde Bello",
+      status: "Not Started",
+    },
+    "financial-capacity": {
+      score: 2,
+      notes:
+        "Bid fee and mobilisation exposure require finance review before management commits.",
+      riskLevel: "High",
+      reviewer: "Ifeoma Nwosu",
+      status: "In Progress",
+    },
+    "deadline-feasibility": {
+      score: 2,
+      notes:
+        "Submission window is tight and envelope preparation needs immediate sequencing.",
+      riskLevel: "High",
+      reviewer: "Kelechi Udo",
+      status: "In Progress",
+    },
+    "expected-profitability": {
+      score: 4,
+      notes:
+        "Margins are promising if supplier pricing stays within recent benchmarks.",
+      riskLevel: "Low",
+      reviewer: "Ifeoma Nwosu",
+      status: "Not Started",
+    },
+    "operational-risk": {
+      score: 2,
+      notes:
+        "Field logistics and stakeholder coordination could affect execution if not planned early.",
+      riskLevel: "High",
+      reviewer: "Musa Danladi",
+      status: "In Progress",
+    },
+    "strategic-value": {
+      score: 5,
+      notes:
+        "Strong strategic fit for Eldov's public infrastructure portfolio and reference base.",
+      riskLevel: "Low",
+      reviewer: "Amina Okonkwo",
+      status: "Completed",
+    },
+  }
+
+  return assessmentCategories.map((category) => ({
+    categoryId: category.id,
+    updatedAt: lastUpdated,
+    ...defaults[category.id],
+  }))
+}
+
+function createDefaultAssessmentTasks(
+  opportunityId: string,
+  lastUpdated: string
+): OpportunityAssessmentTask[] {
+  return [
+    {
+      id: `${opportunityId}-task-supplier-quotations`,
+      title: "Request supplier quotations",
+      description:
+        "Collect current supplier quotations with validity dates for critical materials and subcontracted scope.",
+      owner: "Tunde Bello",
+      department: "Supply Chain",
+      dueDate: "2026-08-01",
+      priority: "High",
+      relatedRequirement: "Supplier readiness",
+      status: "In Progress",
+      createdAt: lastUpdated,
+      updatedAt: lastUpdated,
+    },
+    {
+      id: `${opportunityId}-task-technical-methodology`,
+      title: "Prepare technical methodology",
+      description:
+        "Draft execution methodology, staffing approach, programme assumptions and quality controls.",
+      owner: "Musa Danladi",
+      department: "Technical",
+      dueDate: "2026-08-02",
+      priority: "High",
+      relatedRequirement: "Technical capability",
+      status: "In Progress",
+      createdAt: lastUpdated,
+      updatedAt: lastUpdated,
+    },
+    {
+      id: `${opportunityId}-task-bank-reference`,
+      title: "Obtain bank reference letter",
+      description:
+        "Request a current bank reference letter addressed for this tender submission.",
+      owner: "Ifeoma Nwosu",
+      department: "Finance",
+      dueDate: "2026-07-29",
+      priority: "Critical",
+      relatedRequirement: "Financial capacity",
+      status: "Blocked",
+      createdAt: lastUpdated,
+      updatedAt: lastUpdated,
+    },
+    {
+      id: `${opportunityId}-task-specification-review`,
+      title: "Review tender specifications",
+      description:
+        "Review technical specifications, eligibility clauses and submission instructions for blockers.",
+      owner: "Amina Okonkwo",
+      department: "Procurement",
+      dueDate: "2026-07-30",
+      priority: "High",
+      relatedRequirement: "Mandatory eligibility",
+      status: "Completed",
+      createdAt: lastUpdated,
+      updatedAt: lastUpdated,
+    },
+    {
+      id: `${opportunityId}-task-financial-proposal`,
+      title: "Prepare financial proposal",
+      description:
+        "Build pricing assumptions, BOQ response, commercial clarifications and margin review pack.",
+      owner: "Ifeoma Nwosu",
+      department: "Finance",
+      dueDate: "2026-08-03",
+      priority: "Critical",
+      relatedRequirement: "Expected profitability",
+      status: "Not Started",
+      createdAt: lastUpdated,
+      updatedAt: lastUpdated,
+    },
+    {
+      id: `${opportunityId}-task-director-approval`,
+      title: "Obtain director approval",
+      description:
+        "Prepare management decision pack and obtain director sign-off before final submission work starts.",
+      owner: "Amina Okonkwo",
+      department: "Executive",
+      dueDate: "2026-08-04",
+      priority: "Critical",
+      relatedRequirement: "Strategic value",
+      status: "Not Started",
+      createdAt: lastUpdated,
+      updatedAt: lastUpdated,
+    },
+    {
+      id: `${opportunityId}-task-submission-envelopes`,
+      title: "Prepare submission envelopes",
+      description:
+        "Confirm envelope count, labels, sealing requirements and delivery sequence for physical submission.",
+      owner: "Kelechi Udo",
+      department: "Operations",
+      dueDate: "2026-08-04",
+      priority: "Medium",
+      relatedRequirement: "Deadline feasibility",
+      status: "Not Started",
+      createdAt: lastUpdated,
+      updatedAt: lastUpdated,
+    },
+  ]
+}
+
+function createDefaultOpportunityAssessment(
+  opportunityId: string,
+  lastUpdated: string
+): OpportunityAssessmentRecord {
+  return {
+    opportunityId,
+    lastUpdated,
+    items: createDefaultAssessmentItems(lastUpdated),
+    decision: {
+      status: "Undecided",
+      reason: "",
+      decisionMaker: "",
+      decisionDate: "",
+    },
+    tasks: createDefaultAssessmentTasks(opportunityId, lastUpdated),
+  }
+}
+
 function createDefaultDemoOpportunityState(): DemoOpportunityStoreState {
   return {
     version: 1,
     opportunities: activeOpportunities.map(cloneOpportunity),
     intakeReviews: tenderIntakeReviews.map(cloneTenderIntakeReview),
     complianceReviews: [],
+    assessments: activeOpportunities.map((opportunity) =>
+      createDefaultOpportunityAssessment(opportunity.id, opportunity.lastUpdated)
+    ),
   }
 }
 
@@ -195,6 +616,62 @@ function isTenderSource(value: string): value is TenderSource {
 
 function isCurrencyCode(value: string): value is CurrencyCode {
   return (currencyCodes as readonly string[]).includes(value)
+}
+
+function isOpportunityOwner(value: unknown): value is OpportunityOwner {
+  return isString(value) && (opportunityOwners as readonly string[]).includes(value)
+}
+
+function isAssessmentCategoryId(
+  value: unknown
+): value is AssessmentCategoryId {
+  return (
+    isString(value) &&
+    (assessmentCategoryIds as readonly string[]).includes(value)
+  )
+}
+
+function isAssessmentRiskLevel(
+  value: unknown
+): value is AssessmentRiskLevel {
+  return (
+    isString(value) &&
+    (assessmentRiskLevels as readonly string[]).includes(value)
+  )
+}
+
+function isAssessmentItemStatus(
+  value: unknown
+): value is AssessmentItemStatus {
+  return (
+    isString(value) &&
+    (assessmentItemStatuses as readonly string[]).includes(value)
+  )
+}
+
+function isManagementDecisionStatus(
+  value: unknown
+): value is ManagementDecisionStatus {
+  return (
+    isString(value) &&
+    (managementDecisionStatuses as readonly string[]).includes(value)
+  )
+}
+
+function isBidTaskStatus(value: unknown): value is BidTaskStatus {
+  return isString(value) && (bidTaskStatuses as readonly string[]).includes(value)
+}
+
+function isBidTaskPriority(value: unknown): value is BidTaskPriority {
+  return (
+    isString(value) && (bidTaskPriorities as readonly string[]).includes(value)
+  )
+}
+
+function isBidTaskDepartment(value: unknown): value is BidTaskDepartment {
+  return (
+    isString(value) && (bidTaskDepartments as readonly string[]).includes(value)
+  )
 }
 
 function isOpportunity(value: unknown): value is Opportunity {
@@ -351,6 +828,69 @@ function isOpportunityComplianceReviewRecord(
   )
 }
 
+function isOpportunityAssessmentItem(
+  value: unknown
+): value is OpportunityAssessmentItem {
+  return (
+    isRecord(value) &&
+    isAssessmentCategoryId(value.categoryId) &&
+    isNumber(value.score) &&
+    value.score >= 0 &&
+    value.score <= 5 &&
+    isString(value.notes) &&
+    isAssessmentRiskLevel(value.riskLevel) &&
+    isOpportunityOwner(value.reviewer) &&
+    isAssessmentItemStatus(value.status) &&
+    isString(value.updatedAt)
+  )
+}
+
+function isOpportunityAssessmentDecision(
+  value: unknown
+): value is OpportunityAssessmentDecision {
+  return (
+    isRecord(value) &&
+    isManagementDecisionStatus(value.status) &&
+    isString(value.reason) &&
+    (value.decisionMaker === "" || isOpportunityOwner(value.decisionMaker)) &&
+    isString(value.decisionDate)
+  )
+}
+
+function isOpportunityAssessmentTask(
+  value: unknown
+): value is OpportunityAssessmentTask {
+  return (
+    isRecord(value) &&
+    isString(value.id) &&
+    isString(value.title) &&
+    isString(value.description) &&
+    isOpportunityOwner(value.owner) &&
+    isBidTaskDepartment(value.department) &&
+    isString(value.dueDate) &&
+    isBidTaskPriority(value.priority) &&
+    isString(value.relatedRequirement) &&
+    isBidTaskStatus(value.status) &&
+    isString(value.createdAt) &&
+    isString(value.updatedAt)
+  )
+}
+
+function isOpportunityAssessmentRecord(
+  value: unknown
+): value is OpportunityAssessmentRecord {
+  return (
+    isRecord(value) &&
+    isString(value.opportunityId) &&
+    isString(value.lastUpdated) &&
+    Array.isArray(value.items) &&
+    value.items.every(isOpportunityAssessmentItem) &&
+    isOpportunityAssessmentDecision(value.decision) &&
+    Array.isArray(value.tasks) &&
+    value.tasks.every(isOpportunityAssessmentTask)
+  )
+}
+
 function parseStoredState(value: string): DemoOpportunityStoreState | null {
   try {
     const parsed: unknown = JSON.parse(value)
@@ -362,6 +902,7 @@ function parseStoredState(value: string): DemoOpportunityStoreState | null {
     const opportunities = parsed.opportunities
     const intakeReviews = parsed.intakeReviews
     const complianceReviews = parsed.complianceReviews
+    const assessments = parsed.assessments
 
     if (!Array.isArray(opportunities) || !Array.isArray(intakeReviews)) {
       return null
@@ -377,6 +918,11 @@ function parseStoredState(value: string): DemoOpportunityStoreState | null {
         ? complianceReviews
             .filter(isOpportunityComplianceReviewRecord)
             .map(cloneOpportunityComplianceReview)
+        : [],
+      assessments: Array.isArray(assessments)
+        ? assessments
+            .filter(isOpportunityAssessmentRecord)
+            .map(cloneOpportunityAssessment)
         : [],
     })
   } catch {
@@ -394,6 +940,10 @@ function normalizeState(
     string,
     OpportunityComplianceReviewRecord
   >()
+  const assessmentByOpportunityId = new Map<
+    string,
+    OpportunityAssessmentRecord
+  >()
 
   state.complianceReviews.forEach((review) => {
     if (!complianceReviewByOpportunityId.has(review.opportunityId)) {
@@ -404,14 +954,28 @@ function normalizeState(
     }
   })
 
+  state.assessments.forEach((assessment) => {
+    if (!assessmentByOpportunityId.has(assessment.opportunityId)) {
+      assessmentByOpportunityId.set(
+        assessment.opportunityId,
+        cloneOpportunityAssessment(assessment)
+      )
+    }
+  })
+
+  const opportunities = [
+    ...state.opportunities.map(cloneOpportunity),
+    ...defaults.opportunities
+      .filter((opportunity) => !opportunityIds.has(opportunity.id))
+      .map(cloneOpportunity),
+  ]
+  const normalizedOpportunityIds = new Set(
+    opportunities.map((opportunity) => opportunity.id)
+  )
+
   return {
     version: 1,
-    opportunities: [
-      ...state.opportunities.map(cloneOpportunity),
-      ...defaults.opportunities
-        .filter((opportunity) => !opportunityIds.has(opportunity.id))
-        .map(cloneOpportunity),
-    ],
+    opportunities,
     intakeReviews: [
       ...state.intakeReviews.map(cloneTenderIntakeReview),
       ...defaults.intakeReviews
@@ -419,6 +983,21 @@ function normalizeState(
         .map(cloneTenderIntakeReview),
     ],
     complianceReviews: Array.from(complianceReviewByOpportunityId.values()),
+    assessments: [
+      ...Array.from(assessmentByOpportunityId.values()).filter((assessment) =>
+        normalizedOpportunityIds.has(assessment.opportunityId)
+      ),
+      ...opportunities
+        .filter(
+          (opportunity) => !assessmentByOpportunityId.has(opportunity.id)
+        )
+        .map((opportunity) =>
+          createDefaultOpportunityAssessment(
+            opportunity.id,
+            opportunity.lastUpdated
+          )
+        ),
+    ],
   }
 }
 
@@ -523,6 +1102,9 @@ function archiveOpportunity(opportunityId: string) {
     complianceReviews: state.complianceReviews.filter(
       (review) => review.opportunityId !== opportunityId
     ),
+    assessments: state.assessments.filter(
+      (assessment) => assessment.opportunityId !== opportunityId
+    ),
   }))
 }
 
@@ -599,6 +1181,18 @@ function getExistingComplianceReview(
   )
 }
 
+function getExistingAssessment(
+  state: DemoOpportunityStoreState,
+  opportunityId: string,
+  lastUpdated: string
+) {
+  return (
+    state.assessments.find(
+      (assessment) => assessment.opportunityId === opportunityId
+    ) ?? createDefaultOpportunityAssessment(opportunityId, lastUpdated)
+  )
+}
+
 function getExistingRequirementOverride(
   review: OpportunityComplianceReviewRecord,
   requirementId: string,
@@ -627,6 +1221,41 @@ function upsertComplianceReviewRecord(
     cloneOpportunityComplianceReview(review),
     ...reviews.filter((item) => item.opportunityId !== review.opportunityId),
   ]
+}
+
+function upsertAssessmentRecord(
+  assessments: readonly OpportunityAssessmentRecord[],
+  assessment: OpportunityAssessmentRecord
+) {
+  return [
+    cloneOpportunityAssessment(assessment),
+    ...assessments.filter((item) => item.opportunityId !== assessment.opportunityId),
+  ]
+}
+
+function createAssessmentTaskId(title: string) {
+  const slug = title
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "")
+    .slice(0, 36)
+
+  return `assessment-task-${slug || "new"}-${Date.now().toString(36)}`
+}
+
+function getOpportunityStageForDecision(
+  status: ManagementDecisionOutcome
+): Opportunity["stage"] {
+  if (status === "Pursue") {
+    return "Preparation"
+  }
+
+  if (status === "Hold") {
+    return "On Hold"
+  }
+
+  return "Declined"
 }
 
 function createReviewFromValues({
@@ -903,6 +1532,164 @@ function completeComplianceReview(
   return { lastUpdated }
 }
 
+function saveAssessmentItems(
+  opportunityId: string,
+  items: readonly OpportunityAssessmentItem[]
+): DemoOpportunityUpdateResult {
+  const lastUpdated = getDateInputValue(new Date())
+
+  setState((state) => {
+    const assessment = getExistingAssessment(state, opportunityId, lastUpdated)
+    const defaultItemByCategoryId = new Map(
+      createDefaultAssessmentItems(lastUpdated).map((item) => [
+        item.categoryId,
+        item,
+      ])
+    )
+    const itemByCategoryId = new Map(
+      items.map((item) => [
+        item.categoryId,
+        {
+          ...cloneOpportunityAssessmentItem(item),
+          score: Math.min(5, Math.max(0, Math.round(item.score))),
+          notes: item.notes.trim(),
+          updatedAt: lastUpdated,
+        },
+      ])
+    )
+    const nextAssessment: OpportunityAssessmentRecord = {
+      ...cloneOpportunityAssessment(assessment),
+      lastUpdated,
+      items: assessmentCategories.map((category) => {
+        const item = itemByCategoryId.get(category.id)
+        const defaultItem = defaultItemByCategoryId.get(category.id)
+
+        return item ?? defaultItem ?? {
+          categoryId: category.id,
+          score: 0,
+          notes: "",
+          riskLevel: "Medium",
+          reviewer: "Unassigned",
+          status: "Not Started",
+          updatedAt: lastUpdated,
+        }
+      }),
+    }
+
+    return {
+      ...state,
+      assessments: upsertAssessmentRecord(state.assessments, nextAssessment),
+    }
+  })
+
+  return { lastUpdated }
+}
+
+function saveAssessmentDecision(
+  opportunityId: string,
+  decision: OpportunityAssessmentDecisionUpdate
+): DemoOpportunityUpdateResult {
+  const lastUpdated = getDateInputValue(new Date())
+
+  setState((state) => {
+    const assessment = getExistingAssessment(state, opportunityId, lastUpdated)
+    const nextAssessment: OpportunityAssessmentRecord = {
+      ...cloneOpportunityAssessment(assessment),
+      lastUpdated,
+      decision: {
+        status: decision.status,
+        reason: decision.reason.trim(),
+        decisionMaker: decision.decisionMaker,
+        decisionDate: decision.decisionDate,
+      },
+    }
+    const nextStage = getOpportunityStageForDecision(decision.status)
+
+    return {
+      ...state,
+      assessments: upsertAssessmentRecord(state.assessments, nextAssessment),
+      opportunities: state.opportunities.map((opportunity) =>
+        opportunity.id === opportunityId
+          ? {
+              ...opportunity,
+              stage: nextStage,
+              readiness:
+                decision.status === "Pursue" ? 50 : opportunity.readiness,
+              lastUpdated,
+            }
+          : opportunity
+      ),
+    }
+  })
+
+  return { lastUpdated }
+}
+
+function upsertAssessmentTask(
+  opportunityId: string,
+  task: OpportunityAssessmentTaskUpdate
+): DemoOpportunityUpdateResult {
+  const lastUpdated = getDateInputValue(new Date())
+
+  setState((state) => {
+    const assessment = getExistingAssessment(state, opportunityId, lastUpdated)
+    const existingTask = task.id
+      ? assessment.tasks.find((item) => item.id === task.id)
+      : undefined
+    const taskId = task.id ?? createAssessmentTaskId(task.title)
+    const nextTask: OpportunityAssessmentTask = {
+      id: taskId,
+      title: task.title.trim(),
+      description: task.description.trim(),
+      owner: task.owner,
+      department: task.department,
+      dueDate: task.dueDate,
+      priority: task.priority,
+      relatedRequirement: task.relatedRequirement.trim(),
+      status: task.status,
+      createdAt: existingTask?.createdAt ?? lastUpdated,
+      updatedAt: lastUpdated,
+    }
+    const nextAssessment: OpportunityAssessmentRecord = {
+      ...cloneOpportunityAssessment(assessment),
+      lastUpdated,
+      tasks: existingTask
+        ? assessment.tasks.map((item) => (item.id === taskId ? nextTask : item))
+        : [nextTask, ...assessment.tasks],
+    }
+
+    return {
+      ...state,
+      assessments: upsertAssessmentRecord(state.assessments, nextAssessment),
+    }
+  })
+
+  return { lastUpdated }
+}
+
+function deleteAssessmentTask(
+  opportunityId: string,
+  taskId: string
+): DemoOpportunityUpdateResult {
+  const lastUpdated = getDateInputValue(new Date())
+
+  setState((state) => {
+    const assessment = getExistingAssessment(state, opportunityId, lastUpdated)
+    const nextAssessment: OpportunityAssessmentRecord = {
+      ...cloneOpportunityAssessment(assessment),
+      lastUpdated,
+      tasks: assessment.tasks.filter((task) => task.id !== taskId),
+    }
+
+    return {
+      ...state,
+      assessments: upsertAssessmentRecord(state.assessments, nextAssessment),
+    }
+  })
+
+  return { lastUpdated }
+}
+
 function stageDemoTenderUpload(upload: DemoTenderUploadInput) {
   const uploadedDate = getDateInputValue(new Date())
   const opportunity: Opportunity = {
@@ -1007,6 +1794,10 @@ export function useDemoOpportunityStore() {
     completeIntakeReview,
     saveComplianceRequirementReview,
     completeComplianceReview,
+    saveAssessmentItems,
+    saveAssessmentDecision,
+    upsertAssessmentTask,
+    deleteAssessmentTask,
     stageDemoTenderUpload,
   }
 }

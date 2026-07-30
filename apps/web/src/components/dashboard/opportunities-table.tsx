@@ -1,6 +1,7 @@
 "use client"
 
-import { MoreHorizontalIcon } from "lucide-react"
+import Link from "next/link"
+import { ClipboardListIcon, MoreHorizontalIcon } from "lucide-react"
 
 import type { Opportunity, OpportunityStage } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
@@ -41,11 +42,14 @@ const stageStyles: Record<OpportunityStage, string> = {
   Intake: "border-slate-200 bg-slate-50 text-slate-700",
   "Intake Review": "border-amber-200 bg-amber-50 text-amber-800",
   Assessment: "border-blue-200 bg-blue-50 text-blue-800",
+  Preparation: "border-emerald-200 bg-emerald-50 text-emerald-800",
   Qualification: "border-slate-200 bg-slate-50 text-slate-700",
   "Compliance Pack": "border-amber-200 bg-amber-50 text-amber-800",
   "Technical Review": "border-blue-200 bg-blue-50 text-blue-800",
   "Pricing Review": "border-violet-200 bg-violet-50 text-violet-800",
   "Awaiting Approval": "border-emerald-200 bg-emerald-50 text-emerald-800",
+  "On Hold": "border-zinc-300 bg-zinc-100 text-zinc-700",
+  Declined: "border-red-200 bg-red-50 text-red-700",
   Submitted: "border-zinc-200 bg-zinc-50 text-zinc-700",
 }
 
@@ -220,7 +224,19 @@ export function OpportunitiesTable({
                       <MoreHorizontalIcon aria-hidden="true" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-44 rounded-lg">
-                      <DropdownMenuItem>Open Record</DropdownMenuItem>
+                      <DropdownMenuItem render={<Link href={`/opportunities/${opportunity.id}`} />}>
+                        Open Record
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        render={
+                          <Link
+                            href={`/opportunities/${opportunity.id}/assessment`}
+                          />
+                        }
+                      >
+                        <ClipboardListIcon aria-hidden="true" />
+                        Bid Assessment
+                      </DropdownMenuItem>
                       <DropdownMenuItem>Assign Owner</DropdownMenuItem>
                       <DropdownMenuItem>Update Stage</DropdownMenuItem>
                       <DropdownMenuSeparator />

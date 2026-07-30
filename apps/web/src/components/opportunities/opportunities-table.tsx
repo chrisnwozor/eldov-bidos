@@ -6,6 +6,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   ClipboardCheckIcon,
+  ClipboardListIcon,
   CopyIcon,
   EyeIcon,
   FileTextIcon,
@@ -376,6 +377,16 @@ export function OpportunitiesTable({
                           >
                             <ShieldCheckIcon aria-hidden="true" />
                             Compliance Review
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              router.push(
+                                `/opportunities/${opportunity.id}/assessment`
+                              )
+                            }
+                          >
+                            <ClipboardListIcon aria-hidden="true" />
+                            Bid Assessment
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => navigateToOpportunity(opportunity)}

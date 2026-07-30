@@ -15,6 +15,7 @@ import {
   ArrowLeftIcon,
   CheckCircle2Icon,
   ClipboardCheckIcon,
+  ClipboardListIcon,
   FileCheck2Icon,
   PlusIcon,
   SaveIcon,
@@ -404,6 +405,19 @@ export function IntakeReviewClient({
             Ministry of Works document before it enters assessment.
           </p>
           <div className="mt-3 flex min-w-0 flex-wrap gap-2">
+            <Button
+              variant="outline"
+              nativeButton={false}
+              className="rounded-lg bg-white"
+              render={
+                <Link
+                  href={`/opportunities/${initialReview.opportunityId}/assessment`}
+                />
+              }
+            >
+              <ClipboardListIcon aria-hidden="true" />
+              Assessment
+            </Button>
             <Button
               variant="outline"
               nativeButton={false}
