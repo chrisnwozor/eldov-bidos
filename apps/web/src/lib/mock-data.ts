@@ -17,11 +17,14 @@ export const opportunityStages = [
   "Intake",
   "Intake Review",
   "Assessment",
+  "Preparation",
   "Qualification",
   "Compliance Pack",
   "Technical Review",
   "Pricing Review",
   "Awaiting Approval",
+  "On Hold",
+  "Declined",
   "Submitted",
 ] as const
 

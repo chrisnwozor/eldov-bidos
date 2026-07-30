@@ -8,6 +8,7 @@ import {
   ArrowLeftIcon,
   CheckCircle2Icon,
   CircleSlashIcon,
+  ClipboardListIcon,
   ExternalLinkIcon,
   FileCheck2Icon,
   FileSearchIcon,
@@ -416,6 +417,17 @@ export function ComplianceReviewClient({
           <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-600">
             {agency}
           </p>
+          <div className="mt-3 flex min-w-0 flex-wrap gap-2">
+            <Button
+              variant="outline"
+              nativeButton={false}
+              className="rounded-lg bg-white"
+              render={<Link href={`/opportunities/${opportunityId}/assessment`} />}
+            >
+              <ClipboardListIcon aria-hidden="true" />
+              Assessment
+            </Button>
+          </div>
         </div>
         <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:min-w-[35rem] xl:grid-cols-4">
           <HeaderMetric label="Deadline" value={formatSubmissionDeadline(submissionDeadline)} />
