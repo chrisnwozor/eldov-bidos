@@ -1,11 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import {
-  ArrowLeftIcon,
-  ClipboardCheckIcon,
-  ClipboardListIcon,
-  ShieldCheckIcon,
-} from "lucide-react"
+import { ArrowLeftIcon } from "lucide-react"
 
 import { activeOpportunities } from "@/lib/mock-data"
 import { Badge } from "@/components/ui/badge"
@@ -24,6 +19,7 @@ import {
   getDeadlineStatus,
   stageStyles,
 } from "@/components/opportunities/opportunity-utils"
+import { OpportunityWorkflowNav } from "@/components/opportunities/opportunity-workflow-nav"
 import { cn } from "@/lib/utils"
 
 export default async function OpportunityDetailPage({
@@ -58,44 +54,7 @@ export default async function OpportunityDetailPage({
           <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">
             {opportunity.agency}
           </p>
-          <div className="mt-3 flex min-w-0 flex-wrap gap-2">
-            {opportunity.stage === "Intake Review" ? (
-              <Button
-                variant="outline"
-                nativeButton={false}
-                className="rounded-lg bg-white"
-                render={
-                  <Link href={`/opportunities/${opportunity.id}/intake-review`} />
-                }
-              >
-                <ClipboardCheckIcon aria-hidden="true" />
-                Intake Review
-              </Button>
-            ) : null}
-            <Button
-              nativeButton={false}
-              className="rounded-lg bg-slate-950 hover:bg-slate-800"
-              render={
-                <Link href={`/opportunities/${opportunity.id}/assessment`} />
-              }
-            >
-              <ClipboardListIcon aria-hidden="true" />
-              Bid Assessment
-            </Button>
-            <Button
-              variant="outline"
-              nativeButton={false}
-              className="rounded-lg bg-white"
-              render={
-                <Link
-                  href={`/opportunities/${opportunity.id}/compliance-review`}
-                />
-              }
-            >
-              <ShieldCheckIcon aria-hidden="true" />
-              Compliance Review
-            </Button>
-          </div>
+          <OpportunityWorkflowNav opportunityId={opportunity.id} active="record" />
         </div>
       </section>
 

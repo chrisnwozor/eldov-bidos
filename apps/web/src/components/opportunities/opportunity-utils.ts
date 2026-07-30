@@ -25,6 +25,7 @@ export const stageStyles: Record<OpportunityStage, string> = {
   "Technical Review": "border-blue-200 bg-blue-50 text-blue-800",
   "Pricing Review": "border-violet-200 bg-violet-50 text-violet-800",
   "Awaiting Approval": "border-emerald-200 bg-emerald-50 text-emerald-800",
+  "Ready to Submit": "border-emerald-300 bg-emerald-50 text-emerald-800",
   "On Hold": "border-zinc-300 bg-zinc-100 text-zinc-700",
   Declined: "border-red-200 bg-red-50 text-red-700",
   Submitted: "border-zinc-200 bg-zinc-50 text-zinc-700",

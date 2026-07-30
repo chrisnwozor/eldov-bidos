@@ -13,6 +13,7 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   SearchIcon,
+  SendIcon,
   ShieldCheckIcon,
 } from "lucide-react"
 
@@ -387,6 +388,16 @@ export function OpportunitiesTable({
                           >
                             <ClipboardListIcon aria-hidden="true" />
                             Bid Assessment
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              router.push(
+                                `/opportunities/${opportunity.id}/submission`
+                              )
+                            }
+                          >
+                            <SendIcon aria-hidden="true" />
+                            Approvals & Submission
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => navigateToOpportunity(opportunity)}
