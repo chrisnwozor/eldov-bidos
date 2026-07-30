@@ -1,0 +1,41 @@
+2026-07-30 07:09:27.596: [INFO] VisibilityChanged: 0
+2026-07-30 07:09:27.623: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-07-30 07:09:27.624: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-07-30 07:09:27.624: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-07-30 07:09:27.625: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-07-30 07:09:27.625: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-07-30 07:09:27.626: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-07-30 07:09:27.626: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-07-30 07:09:27.627: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-07-30 07:09:27.627: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-07-30 07:09:27.627: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-07-30 07:09:27.660: [INFO] BookmarkNodeAdded, ABU: 0
+2026-07-30 07:09:27.660: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-07-30 07:09:27.660: [INFO] OnDoneLoading sync enabled: 0
+2026-07-30 07:09:27.669: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-07-30 07:09:31.384: [INFO] BookmarkNodeAdded, ABU: 0
+2026-07-30 07:09:31.387: [INFO] BookmarkNodeAdded, ABU: 0
+2026-07-30 07:09:31.388: [INFO] BookmarkNodeAdded, ABU: 0
+2026-07-30 07:09:31.389: [INFO] BookmarkNodeAdded, ABU: 0
+2026-07-30 07:09:33.372: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 0
+2026-07-30 07:09:33.378: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 3
+2026-07-30 07:09:33.383: [INFO] Primary account changed.
+2026-07-30 07:09:33.383: [INFO] OnPrimaryAccountChanged PrimaryAccountChangeEvent::Type::kSet
+2026-07-30 07:09:33.394: [INFO] RecordSyncInitDuration has_sync_been_enabled: 0 state: 3
+2026-07-30 07:09:40.184: [INFO] BookmarkNodeMoved
+2026-07-30 07:09:40.186: [INFO] BookmarkNodeAdded, ABU: 0
+2026-07-30 07:09:40.186: [INFO] BookmarkNodeMoved
+2026-07-30 07:09:40.186: [INFO] BookmarkNodeMoved
+2026-07-30 07:09:40.186: [INFO] BookmarkNodeMoved
+2026-07-30 07:09:40.186: [INFO] ReorderChildren, Url: 0, IsFolder: 1, IsWorkspace: 0
+2026-07-30 07:09:40.186: [INFO] Remove, DeletionOrigin: 19
+2026-07-30 07:09:40.189: [INFO] BookmarkNodeRemoved, Url: 0, IsFolder: 1, IsWorkspace: 0
+2026-07-30 07:09:40.191: [INFO] BookmarkNodeAdded, ABU: 0
+2026-07-30 07:09:40.191: [INFO] Remove, DeletionOrigin: 19
+2026-07-30 07:09:40.192: [INFO] BookmarkNodeRemoved, Url: 1, IsFolder: 0, IsWorkspace: 0
+2026-07-30 07:09:40.194: [INFO] BookmarkNodeAdded, ABU: 0
+2026-07-30 07:09:40.194: [INFO] Remove, DeletionOrigin: 19
+2026-07-30 07:09:40.194: [INFO] BookmarkNodeRemoved, Url: 1, IsFolder: 0, IsWorkspace: 0
+2026-07-30 07:09:40.196: [INFO] BookmarkNodeAdded, ABU: 0
+2026-07-30 07:09:40.196: [INFO] Remove, DeletionOrigin: 19
+2026-07-30 07:09:40.196: [INFO] BookmarkNodeRemoved, Url: 1, IsFolder: 0, IsWorkspace: 0

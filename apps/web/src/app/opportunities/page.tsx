@@ -1,10 +1,6 @@
-import { SectionPlaceholder } from "@/components/layout/section-placeholder"
+import { OpportunitiesClient } from "@/components/opportunities/opportunities-client"
+import { activeOpportunities } from "@/lib/mock-data"
 
 export default function OpportunitiesPage() {
-  return (
-    <SectionPlaceholder
-      title="Opportunities"
-      description="Manage tender qualification, pipeline stages and owner accountability from this workspace."
-    />
-  )
+  return <OpportunitiesClient initialOpportunities={activeOpportunities} />
 }
