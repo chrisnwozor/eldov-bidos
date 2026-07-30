@@ -60,10 +60,51 @@ export type DemoOpportunityStoreState = {
   version: 1
   opportunities: Opportunity[]
   intakeReviews: TenderIntakeReview[]
+  complianceReviews: OpportunityComplianceReviewRecord[]
 }
 
 export type DemoOpportunityUpdateResult = {
   lastUpdated: string
+}
+
+export const complianceMatchStatuses = [
+  "Satisfied",
+  "Missing",
+  "Expired",
+  "Expiring Soon",
+  "Needs Review",
+  "Not Applicable",
+] as const
+
+export type ComplianceMatchStatus = (typeof complianceMatchStatuses)[number]
+
+export type ComplianceReviewStatus = "In progress" | "Complete"
+
+export type ComplianceRequirementReviewOverride = {
+  requirementId: string
+  selectedDocumentId: string | null
+  linkedDocumentId: string | null
+  statusOverride: "Not Applicable" | null
+  notApplicableReason: string
+  notes: string
+  updatedAt: string
+}
+
+export type OpportunityComplianceReviewRecord = {
+  opportunityId: string
+  status: ComplianceReviewStatus
+  completedAt: string | null
+  lastUpdated: string
+  requirementOverrides: ComplianceRequirementReviewOverride[]
+}
+
+export type ComplianceRequirementReviewUpdate = {
+  requirementId: string
+  selectedDocumentId?: string | null
+  linkedDocumentId?: string | null
+  statusOverride?: "Not Applicable" | null
+  notApplicableReason?: string
+  notes?: string
 }
 
 type StoreListener = () => void
@@ -102,11 +143,29 @@ function cloneTenderIntakeReview(
   }
 }
 
+function cloneComplianceRequirementReviewOverride(
+  override: ComplianceRequirementReviewOverride
+): ComplianceRequirementReviewOverride {
+  return { ...override }
+}
+
+function cloneOpportunityComplianceReview(
+  review: OpportunityComplianceReviewRecord
+): OpportunityComplianceReviewRecord {
+  return {
+    ...review,
+    requirementOverrides: review.requirementOverrides.map(
+      cloneComplianceRequirementReviewOverride
+    ),
+  }
+}
+
 function createDefaultDemoOpportunityState(): DemoOpportunityStoreState {
   return {
     version: 1,
     opportunities: activeOpportunities.map(cloneOpportunity),
     intakeReviews: tenderIntakeReviews.map(cloneTenderIntakeReview),
+    complianceReviews: [],
   }
 }
 
@@ -251,6 +310,47 @@ function isTenderIntakeReview(value: unknown): value is TenderIntakeReview {
   )
 }
 
+function isComplianceReviewStatus(
+  value: unknown
+): value is ComplianceReviewStatus {
+  return value === "In progress" || value === "Complete"
+}
+
+function isComplianceStatusOverride(
+  value: unknown
+): value is ComplianceRequirementReviewOverride["statusOverride"] {
+  return value === null || value === "Not Applicable"
+}
+
+function isComplianceRequirementReviewOverride(
+  value: unknown
+): value is ComplianceRequirementReviewOverride {
+  return (
+    isRecord(value) &&
+    isString(value.requirementId) &&
+    (value.selectedDocumentId === null || isString(value.selectedDocumentId)) &&
+    (value.linkedDocumentId === null || isString(value.linkedDocumentId)) &&
+    isComplianceStatusOverride(value.statusOverride) &&
+    isString(value.notApplicableReason) &&
+    isString(value.notes) &&
+    isString(value.updatedAt)
+  )
+}
+
+function isOpportunityComplianceReviewRecord(
+  value: unknown
+): value is OpportunityComplianceReviewRecord {
+  return (
+    isRecord(value) &&
+    isString(value.opportunityId) &&
+    isComplianceReviewStatus(value.status) &&
+    (value.completedAt === null || isString(value.completedAt)) &&
+    isString(value.lastUpdated) &&
+    Array.isArray(value.requirementOverrides) &&
+    value.requirementOverrides.every(isComplianceRequirementReviewOverride)
+  )
+}
+
 function parseStoredState(value: string): DemoOpportunityStoreState | null {
   try {
     const parsed: unknown = JSON.parse(value)
@@ -261,6 +361,7 @@ function parseStoredState(value: string): DemoOpportunityStoreState | null {
 
     const opportunities = parsed.opportunities
     const intakeReviews = parsed.intakeReviews
+    const complianceReviews = parsed.complianceReviews
 
     if (!Array.isArray(opportunities) || !Array.isArray(intakeReviews)) {
       return null
@@ -272,6 +373,11 @@ function parseStoredState(value: string): DemoOpportunityStoreState | null {
       intakeReviews: intakeReviews
         .filter(isTenderIntakeReview)
         .map(cloneTenderIntakeReview),
+      complianceReviews: Array.isArray(complianceReviews)
+        ? complianceReviews
+            .filter(isOpportunityComplianceReviewRecord)
+            .map(cloneOpportunityComplianceReview)
+        : [],
     })
   } catch {
     return null
@@ -284,6 +390,19 @@ function normalizeState(
   const defaults = createDefaultDemoOpportunityState()
   const opportunityIds = new Set(state.opportunities.map((item) => item.id))
   const reviewIds = new Set(state.intakeReviews.map((item) => item.opportunityId))
+  const complianceReviewByOpportunityId = new Map<
+    string,
+    OpportunityComplianceReviewRecord
+  >()
+
+  state.complianceReviews.forEach((review) => {
+    if (!complianceReviewByOpportunityId.has(review.opportunityId)) {
+      complianceReviewByOpportunityId.set(
+        review.opportunityId,
+        cloneOpportunityComplianceReview(review)
+      )
+    }
+  })
 
   return {
     version: 1,
@@ -299,6 +418,7 @@ function normalizeState(
         .filter((review) => !reviewIds.has(review.opportunityId))
         .map(cloneTenderIntakeReview),
     ],
+    complianceReviews: Array.from(complianceReviewByOpportunityId.values()),
   }
 }
 
@@ -400,6 +520,9 @@ function archiveOpportunity(opportunityId: string) {
     opportunities: state.opportunities.filter(
       (opportunity) => opportunity.id !== opportunityId
     ),
+    complianceReviews: state.complianceReviews.filter(
+      (review) => review.opportunityId !== opportunityId
+    ),
   }))
 }
 
@@ -449,6 +572,61 @@ function getExistingReview(
     state.intakeReviews.find((review) => review.opportunityId === opportunityId) ??
     cloneTenderIntakeReview(riversStateTenderIntakeReview)
   )
+}
+
+function createDefaultComplianceReview(
+  opportunityId: string,
+  lastUpdated: string
+): OpportunityComplianceReviewRecord {
+  return {
+    opportunityId,
+    status: "In progress",
+    completedAt: null,
+    lastUpdated,
+    requirementOverrides: [],
+  }
+}
+
+function getExistingComplianceReview(
+  state: DemoOpportunityStoreState,
+  opportunityId: string,
+  lastUpdated: string
+) {
+  return (
+    state.complianceReviews.find(
+      (review) => review.opportunityId === opportunityId
+    ) ?? createDefaultComplianceReview(opportunityId, lastUpdated)
+  )
+}
+
+function getExistingRequirementOverride(
+  review: OpportunityComplianceReviewRecord,
+  requirementId: string,
+  updatedAt: string
+): ComplianceRequirementReviewOverride {
+  return (
+    review.requirementOverrides.find(
+      (override) => override.requirementId === requirementId
+    ) ?? {
+      requirementId,
+      selectedDocumentId: null,
+      linkedDocumentId: null,
+      statusOverride: null,
+      notApplicableReason: "",
+      notes: "",
+      updatedAt,
+    }
+  )
+}
+
+function upsertComplianceReviewRecord(
+  reviews: readonly OpportunityComplianceReviewRecord[],
+  review: OpportunityComplianceReviewRecord
+) {
+  return [
+    cloneOpportunityComplianceReview(review),
+    ...reviews.filter((item) => item.opportunityId !== review.opportunityId),
+  ]
 }
 
 function createReviewFromValues({
@@ -632,6 +810,99 @@ function completeIntakeReview(
   return { lastUpdated }
 }
 
+function saveComplianceRequirementReview(
+  opportunityId: string,
+  update: ComplianceRequirementReviewUpdate
+): DemoOpportunityUpdateResult {
+  const lastUpdated = getDateInputValue(new Date())
+
+  setState((state) => {
+    const review = getExistingComplianceReview(state, opportunityId, lastUpdated)
+    const existingOverride = getExistingRequirementOverride(
+      review,
+      update.requirementId,
+      lastUpdated
+    )
+    const nextOverride: ComplianceRequirementReviewOverride = {
+      ...existingOverride,
+      selectedDocumentId:
+        update.selectedDocumentId === undefined
+          ? existingOverride.selectedDocumentId
+          : update.selectedDocumentId,
+      linkedDocumentId:
+        update.linkedDocumentId === undefined
+          ? existingOverride.linkedDocumentId
+          : update.linkedDocumentId,
+      statusOverride:
+        update.statusOverride === undefined
+          ? existingOverride.statusOverride
+          : update.statusOverride,
+      notApplicableReason:
+        update.notApplicableReason === undefined
+          ? existingOverride.notApplicableReason
+          : update.notApplicableReason,
+      notes: update.notes === undefined ? existingOverride.notes : update.notes,
+      updatedAt: lastUpdated,
+    }
+    const nextReview: OpportunityComplianceReviewRecord = {
+      ...cloneOpportunityComplianceReview(review),
+      status: review.status === "Complete" ? "Complete" : "In progress",
+      lastUpdated,
+      requirementOverrides: [
+        nextOverride,
+        ...review.requirementOverrides.filter(
+          (override) => override.requirementId !== update.requirementId
+        ),
+      ],
+    }
+
+    return {
+      ...state,
+      complianceReviews: upsertComplianceReviewRecord(
+        state.complianceReviews,
+        nextReview
+      ),
+    }
+  })
+
+  return { lastUpdated }
+}
+
+function completeComplianceReview(
+  opportunityId: string
+): DemoOpportunityUpdateResult {
+  const lastUpdated = getDateInputValue(new Date())
+
+  setState((state) => {
+    const review = getExistingComplianceReview(state, opportunityId, lastUpdated)
+    const nextReview: OpportunityComplianceReviewRecord = {
+      ...cloneOpportunityComplianceReview(review),
+      status: "Complete",
+      completedAt: lastUpdated,
+      lastUpdated,
+    }
+
+    return {
+      ...state,
+      complianceReviews: upsertComplianceReviewRecord(
+        state.complianceReviews,
+        nextReview
+      ),
+      opportunities: state.opportunities.map((opportunity) =>
+        opportunity.id === opportunityId
+          ? {
+              ...opportunity,
+              readiness: 40,
+              lastUpdated,
+            }
+          : opportunity
+      ),
+    }
+  })
+
+  return { lastUpdated }
+}
+
 function stageDemoTenderUpload(upload: DemoTenderUploadInput) {
   const uploadedDate = getDateInputValue(new Date())
   const opportunity: Opportunity = {
@@ -734,6 +1005,8 @@ export function useDemoOpportunityStore() {
     archiveOpportunity,
     saveIntakeReviewDraft,
     completeIntakeReview,
+    saveComplianceRequirementReview,
+    completeComplianceReview,
     stageDemoTenderUpload,
   }
 }

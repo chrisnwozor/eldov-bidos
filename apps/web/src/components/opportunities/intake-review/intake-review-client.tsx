@@ -403,6 +403,21 @@ export function IntakeReviewClient({
             Manually confirm tender information from the attached Rivers State
             Ministry of Works document before it enters assessment.
           </p>
+          <div className="mt-3 flex min-w-0 flex-wrap gap-2">
+            <Button
+              variant="outline"
+              nativeButton={false}
+              className="rounded-lg bg-white"
+              render={
+                <Link
+                  href={`/opportunities/${initialReview.opportunityId}/compliance-review`}
+                />
+              }
+            >
+              <ShieldCheckIcon aria-hidden="true" />
+              Compliance Review
+            </Button>
+          </div>
         </div>
         <div className="grid min-w-0 gap-2 sm:grid-cols-3 xl:min-w-[28rem]">
           <ReviewMetric
