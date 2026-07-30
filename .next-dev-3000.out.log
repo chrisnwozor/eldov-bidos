@@ -80,3 +80,39 @@ Creating turbopack project {
  GET / 200 in 629ms (next.js: 29ms, application-code: 600ms)
 ✓ Compiled in 380ms
  GET / 200 in 2.2s (next.js: 538ms, application-code: 1662ms)
+ GET / 200 in 623ms (next.js: 11ms, application-code: 612ms)
+ GET /administration 200 in 1346ms (next.js: 497ms, application-code: 848ms)
+ GET /reports 200 in 494ms (next.js: 315ms, application-code: 179ms)
+ GET /contracts 200 in 639ms (next.js: 474ms, application-code: 164ms)
+ GET /suppliers 200 in 457ms (next.js: 292ms, application-code: 165ms)
+ GET / 200 in 51ms (next.js: 6ms, application-code: 45ms)
+✓ Compiled in 413ms
+ GET / 200 in 1458ms (next.js: 735ms, application-code: 722ms)
+ GET / 200 in 220ms (next.js: 21ms, application-code: 199ms)
+✓ Compiled in 687ms
+✓ Compiled in 380ms
+✓ Compiled in 353ms
+✓ Compiled in 291ms
+✓ Compiled in 440ms
+✓ Compiled in 4.7s
+ GET /opportunities 200 in 3.3s (next.js: 1093ms, application-code: 2.2s)
+ GET /opportunities 200 in 363ms (next.js: 27ms, application-code: 335ms)
+ GET /opportunities 200 in 408ms (next.js: 25ms, application-code: 383ms)
+ GET /opportunities 200 in 447ms (next.js: 21ms, application-code: 426ms)
+ GET /opportunities 200 in 838ms (next.js: 33ms, application-code: 805ms)
+ GET /opportunities 200 in 281ms (next.js: 22ms, application-code: 259ms)
+ GET /opportunities 200 in 297ms (next.js: 12ms, application-code: 285ms)
+ GET /opportunities 200 in 2.2s (next.js: 562ms, application-code: 1599ms)
+ GET /opportunities 200 in 435ms (next.js: 145ms, application-code: 290ms)
+ GET /opportunities 200 in 358ms (next.js: 29ms, application-code: 329ms)
+ GET /opportunities 200 in 638ms (next.js: 26ms, application-code: 612ms)
+ GET /opportunities 200 in 752ms (next.js: 30ms, application-code: 722ms)
+ GET /opportunities 200 in 378ms (next.js: 46ms, application-code: 332ms)
+ GET / 200 in 3.0s (next.js: 771ms, application-code: 2.3s)
+ GET /opportunities 200 in 36ms (next.js: 9ms, application-code: 28ms)
+ GET /opportunities 200 in 332ms (next.js: 11ms, application-code: 321ms)
+○ Compiling /opportunities/[id] ...
+ GET /opportunities/opp-fme-smart-classrooms?mode=edit 200 in 9.8s (next.js: 9.7s, application-code: 85ms)
+ GET /opportunities 200 in 621ms (next.js: 159ms, application-code: 462ms)
+ GET /opportunities/opp-fme-smart-classrooms?mode=edit 200 in 588ms (next.js: 140ms, application-code: 448ms)
+ GET /opportunities 200 in 124ms (next.js: 32ms, application-code: 92ms)

@@ -138,3 +138,18 @@ All exports of the module are statically known (It doesn't have dynamic exports)
 
     at <unknown> (Error: ./apps/web/src/app/page.tsx:8:1)
     at <unknown> (Error: (./apps/web/src/app/page.tsx:8:1)
+[browser] Uncaught Error: Base UI: MenuGroupContext is missing. Menu group parts must be used within <Menu.Group> or <Menu.RadioGroup>.
+    at DropdownMenuLabel (src/components/ui/dropdown-menu.tsx:64:5)
+    at AppHeader (src/components/layout/app-header.tsx:123:15)
+    at AppShell (src/components/layout/app-shell.tsx:28:11)
+    at RootLayout (src\app\layout.tsx:32:9)
+  62 | }) {
+  63 |   return (
+> 64 |     <MenuPrimitive.GroupLabel
+     |     ^
+  65 |       data-slot="dropdown-menu-label"
+  66 |       data-inset={inset}
+  67 |       className={cn(
+[browser] Base UI: A component that acts as a button expected a native <button> because the `nativeButton` prop is true. Rendering a non-<button> removes native button semantics, which can impact forms and accessibility. Use a real <button> in the `render` prop, or set `nativeButton` to `false`.
+    at Button (about://React/Server/C:%5CUsers%5Cchris%5CDesktop%5CProjects%5Celdov-bidos%5Capps%5Cweb%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C%5Broot-of-the-server%5D__0w52wjo._.js?7:134:263)
+    at OpportunityDetailPage (about://React/Server/C:%5CUsers%5Cchris%5CDesktop%5CProjects%5Celdov-bidos%5Capps%5Cweb%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C%5Broot-of-the-server%5D__1mxxkc0._.js?6:789:276) 
