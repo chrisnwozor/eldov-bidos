@@ -12,6 +12,7 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   SearchIcon,
+  ShieldCheckIcon,
 } from "lucide-react"
 
 import type { Opportunity } from "@/lib/mock-data"
@@ -366,6 +367,16 @@ export function OpportunitiesTable({
                               Review intake
                             </DropdownMenuItem>
                           ) : null}
+                          <DropdownMenuItem
+                            onClick={() =>
+                              router.push(
+                                `/opportunities/${opportunity.id}/compliance-review`
+                              )
+                            }
+                          >
+                            <ShieldCheckIcon aria-hidden="true" />
+                            Compliance Review
+                          </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => navigateToOpportunity(opportunity)}
                             disabled={!hasDetailRoute}
