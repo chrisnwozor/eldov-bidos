@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: bidos
+          POSTGRES_PASSWORD: bidos
+          POSTGRES_DB: bidos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U bidos"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://bidos:bidos@localhost:5432/bidos
+      AUTH_SECRET: ci-only-secret-0123456789abcdef0123456789
+      CRON_SECRET: ci-only-cron-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Check migrations match the schema
+        run: |
+          npx drizzle-kit generate --name ci-check
+          if [ -n "$(git status --porcelain drizzle)" ]; then
+            echo "src/db/schema.ts changed without a migration. Run: npm run db:generate"; exit 1
+          fi
+      - run: npm run db:migrate
+      - run: npm run db:seed -- --demo
+      - name: Alert job dry run
+        run: npm run job:alerts -- --dry
+      - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: app
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build container image
+        run: docker build -t eldov-bidos:ci apps/web
