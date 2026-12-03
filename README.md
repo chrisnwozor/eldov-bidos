@@ -3,10 +3,20 @@
 A workspace for a Nigerian government-procurement business to keep its compliance
 documents in date and its bids on time.
 
-- **Compliance vault**: CAC, tax clearance, PENCOM, ITF, NSITF, BPP IRR and other certificates, with the scanned files stored privately and older versions kept.
-- **Expiry alerts**: a daily email lists documents expiring in 30, 14, 7 and 1 days, on the day, and once they've expired. Each alert is sent once.
-- **Bids & tenders**: deadlines, stages, value in naira, tasks, and the list of documents each tender requires, linked to the vault. A bid shows which documents are missing, expired, or will expire before the deadline.
-- **Deadline reminders**: the same daily email reminds about bids closing in 7, 3 and 1 days.
+It follows the Nigerian public procurement process (Public Procurement Act 2007):
+eligibility documents, bid security, sealed submission, public bid opening, award,
+performance bond, mobilisation, payment certificates and retention.
+
+- **Several companies**: one workspace for every company you bid through, each with its own documents, bids and "bid-ready" status. Copy a tender to another company in one click.
+- **Compliance vault**: CAC, tax clearance, PENCOM, ITF, NSITF, BPP IRR, audited accounts and other certificates per company, with the scanned files stored privately and older versions kept.
+- **Bids & tenders**: procuring entity, reference, category (goods, works, services, consultancy), procurement method, pre-bid meeting, site visit, clarification deadline, submission deadline, bid opening and bid validity. Required documents are checked against the bidding company's vault: missing, expired, or expiring before the deadline.
+- **Pricing**: supplier quotes (tick the ones you use), tender fee and bid expenses, with the margin on your bid price.
+- **Guarantees**: bid security, performance bond and advance payment guarantee, with expiry alerts.
+- **Approval and submission**: an admin approves the bid (with a note), then the team records how it was submitted and the receipt number.
+- **Bid opening**: record the prices read out to see how far you were from the lowest bid.
+- **Contracts**: when a bid is awarded, track milestones, invoices / payment certificates, payments, mobilisation and retention.
+- **Suppliers** directory, **printable bid-pack checklist**, and **reports** (win rate, value won, pipeline, money owed, per company and per buyer).
+- **Daily email alerts**: documents and guarantees expiring (30, 14, 7, 1 days, on the day, after), bids closing (7, 3, 1 days), and contract milestones falling due. Each alert is sent once.
 - **Users and roles**: admin, member (edit) and viewer (read-only). Temporary passwords must be changed on first sign-in.
 - **Activity log** of who changed what.
 

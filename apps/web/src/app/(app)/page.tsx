@@ -3,12 +3,13 @@ import Link from "next/link";
 import { DaysLeft, DeadlineText, DocumentStatusBadge, StageBadge } from "@/components/status";
 import { ButtonLink, Card, CardHeader, EmptyState, Notice, PageHeader, Table, Td, Th } from "@/components/ui";
 import { canEdit, requireUser } from "@/lib/auth/dal";
-import { formatDate, formatDateTime } from "@/lib/dates";
-import { listDocuments, listOpportunities, OPEN_STAGES, recentActivity } from "@/lib/queries";
+import { daysBetween, formatDate, formatDateTime, todayIn } from "@/lib/dates";
+import { formatNaira } from "@/lib/money";
+import { agenda, companyHealth, listDocuments, listOpportunities, moneySnapshot, OPEN_STAGES, recentActivity } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-function Metric({ label, value, tone, href }: { label: string; value: number; tone: "red" | "amber" | "green" | "navy"; href: string }) {
+function Metric({ label, value, tone, href }: { label: string; value: number | string; tone: "red" | "amber" | "green" | "navy"; href: string }) {
   const colors = {
     red: "text-red-700",
     amber: "text-amber-700",
@@ -26,8 +27,17 @@ function Metric({ label, value, tone, href }: { label: string; value: number; to
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const user = await requireUser();
   const params = await searchParams;
-  const [documents, opportunities, activity] = await Promise.all([listDocuments(), listOpportunities(), recentActivity(8)]);
+  const today = todayIn();
+  const [documents, opportunities, activity, health, events, money] = await Promise.all([
+    listDocuments(today),
+    listOpportunities(today),
+    recentActivity(8),
+    companyHealth(today),
+    agenda(today),
+    moneySnapshot(),
+  ]);
 
+  const bidReady = health.filter((h) => h.expired === 0 && h.missingStandard.length === 0).length;
   const expired = documents.filter((d) => d.status === "expired");
   const expiring = documents.filter((d) => d.status === "expiring");
   const attention = [...expired, ...expiring];
@@ -61,6 +71,57 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         <Metric label="Expiring in 30 days" value={expiring.length} tone="amber" href="/documents?status=expiring" />
         <Metric label="Open bids" value={open.length} tone="navy" href="/opportunities" />
         <Metric label="Bids closing this week" value={dueThisWeek} tone={dueThisWeek > 0 ? "amber" : "green"} href="/opportunities" />
+        <Metric label="Submitted, awaiting result" value={opportunities.filter((o) => o.stage === "submitted").length} tone="navy" href="/opportunities?view=submitted" />
+        <Metric label="Active contracts" value={money.activeContracts} tone="navy" href="/contracts" />
+        <Metric label="Owed to you (invoiced)" value={formatNaira(money.owed)} tone={money.owed > BigInt(0) ? "amber" : "green"} href="/contracts" />
+        <Metric label="Companies bid-ready" value={`${bidReady}/${health.length}`} tone={bidReady === health.length ? "green" : "amber"} href="/companies" />
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <Card>
+          <CardHeader title="Next 14 days" description="Meetings, openings, milestones and expiring guarantees" />
+          {events.length === 0 ? (
+            <EmptyState title="Nothing scheduled" description="Dates you add to bids and contracts show up here." />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {events.slice(0, 8).map((e) => {
+                const d = daysBetween(today, e.date);
+                return (
+                  <li key={e.key} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                    <span className={`w-20 shrink-0 text-xs font-medium ${d < 0 ? "text-red-700" : d <= 2 ? "text-amber-700" : "text-slate-500"}`}>
+                      {d < 0 ? `${-d}d overdue` : d === 0 ? "Today" : d === 1 ? "Tomorrow" : formatDate(e.date)}
+                    </span>
+                    <Link href={e.href} className="min-w-0 flex-1 hover:underline">
+                      <span className="block truncate font-medium text-slate-900">{e.title}</span>
+                      <span className="block truncate text-xs text-slate-500">{e.detail}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+        <Card>
+          <CardHeader title="Companies" description="Standard eligibility documents per company" action={<Link href="/companies" className="text-xs font-medium text-navy-700 hover:underline">All companies</Link>} />
+          {health.length === 0 ? (
+            <EmptyState title="No companies yet" description="Add each company you bid with." action={canEdit(user) ? <ButtonLink href="/companies/new">Add company</ButtonLink> : undefined} />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {health.slice(0, 8).map((h) => {
+                const ok = h.expired === 0 && h.missingStandard.length === 0;
+                return (
+                  <li key={h.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
+                    <Link href={`/companies/${h.id}`} className="min-w-0 flex-1 font-medium text-slate-900 hover:underline">{h.name}</Link>
+                    <span className="text-xs text-slate-500">{h.openBids} open bid{h.openBids === 1 ? "" : "s"}</span>
+                    <span className={`text-xs font-medium ${ok ? "text-emerald-700" : "text-amber-700"}`}>
+                      {ok ? "Bid-ready" : [h.expired ? `${h.expired} expired` : "", h.missingStandard.length ? `${h.missingStandard.length} missing` : ""].filter(Boolean).join(" · ")}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
@@ -78,7 +139,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                   <tr key={d.id}>
                     <Td>
                       <Link href={`/documents/${d.id}`} className="font-medium text-slate-900 hover:underline">{d.title}</Link>
-                      <div className="text-xs text-slate-500">{d.docType}</div>
+                      <div className="text-xs text-slate-500">{d.companyName} · {d.docType}</div>
                     </Td>
                     <Td>
                       <div>{formatDate(d.expiryDate)}</div>
@@ -106,7 +167,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                   <tr key={o.id}>
                     <Td>
                       <Link href={`/opportunities/${o.id}`} className="font-medium text-slate-900 hover:underline">{o.title}</Link>
-                      <div className="mt-0.5 text-xs text-slate-500">{o.buyer}</div>
+                      <div className="mt-0.5 text-xs text-slate-500">{o.companyName} → {o.buyer}</div>
                       <div className="mt-1"><StageBadge stage={o.stage} /></div>
                     </Td>
                     <Td>

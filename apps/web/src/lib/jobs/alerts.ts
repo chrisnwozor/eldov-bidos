@@ -1,5 +1,6 @@
 // Daily alert job: emails one digest about compliance documents that are expiring
-// or expired, and bid deadlines that are coming up. Each alert is recorded in
+// or expired, bid deadlines that are coming up, guarantees about to lapse and
+// contract milestones falling due. Each alert is recorded in
 // notification_log so it's sent once per threshold, however often the job runs.
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -9,7 +10,7 @@ import { escapeHtml, sendEmail } from "@/lib/email";
 import { getSettings } from "@/lib/settings";
 
 export interface AlertItem {
-  kind: "document_expiry" | "deadline";
+  kind: "document_expiry" | "deadline" | "guarantee_expiry" | "milestone";
   subjectId: string;
   title: string;
   detail: string;
@@ -23,6 +24,8 @@ export interface AlertRunResult {
   recipients: string[];
   documentAlerts: number;
   deadlineAlerts: number;
+  guaranteeAlerts: number;
+  milestoneAlerts: number;
   emailSent: boolean;
   dryRun: boolean;
 }
@@ -38,9 +41,17 @@ export async function findDueAlerts(today: string = todayIn()): Promise<AlertIte
       title: schema.complianceDocuments.title,
       docType: schema.complianceDocuments.docType,
       expiryDate: schema.complianceDocuments.expiryDate,
+      companyName: schema.companies.name,
     })
     .from(schema.complianceDocuments)
-    .where(and(isNull(schema.complianceDocuments.archivedAt), isNotNull(schema.complianceDocuments.expiryDate)));
+    .innerJoin(schema.companies, eq(schema.companies.id, schema.complianceDocuments.companyId))
+    .where(
+      and(
+        isNull(schema.complianceDocuments.archivedAt),
+        isNull(schema.companies.archivedAt),
+        isNotNull(schema.complianceDocuments.expiryDate),
+      ),
+    );
 
   for (const doc of documents) {
     if (!doc.expiryDate) continue;
@@ -51,7 +62,7 @@ export async function findDueAlerts(today: string = todayIn()): Promise<AlertIte
       kind: "document_expiry",
       subjectId: doc.id,
       title: doc.title,
-      detail: `${doc.docType} — expiry ${formatDate(doc.expiryDate)} (${describeDaysLeft(daysLeft)})`,
+      detail: `${doc.companyName} · ${doc.docType} — expiry ${formatDate(doc.expiryDate)} (${describeDaysLeft(daysLeft)})`,
       thresholdDays: threshold,
       refDate: doc.expiryDate,
       daysLeft,
@@ -92,6 +103,58 @@ export async function findDueAlerts(today: string = todayIn()): Promise<AlertIte
     });
   }
 
+  const guarantees = await db
+    .select({
+      id: schema.guarantees.id,
+      kind: schema.guarantees.kind,
+      issuer: schema.guarantees.issuer,
+      expiryDate: schema.guarantees.expiryDate,
+      job: schema.opportunities.title,
+    })
+    .from(schema.guarantees)
+    .innerJoin(schema.opportunities, eq(schema.opportunities.id, schema.guarantees.opportunityId))
+    .where(and(eq(schema.guarantees.status, "active"), isNotNull(schema.guarantees.expiryDate)));
+
+  for (const g of guarantees) {
+    if (!g.expiryDate) continue;
+    const daysLeft = daysBetween(today, g.expiryDate);
+    const threshold = alertThresholdFor(daysLeft, settings.expiryAlertDays);
+    if (threshold === null) continue;
+    const label = g.kind === "bid_security" ? "Bid security" : g.kind === "performance_bond" ? "Performance bond" : "Advance payment guarantee";
+    items.push({
+      kind: "guarantee_expiry",
+      subjectId: g.id,
+      title: `${label} — ${g.job}`,
+      detail: `${g.issuer} — expiry ${formatDate(g.expiryDate)} (${describeDaysLeft(daysLeft)})`,
+      thresholdDays: threshold,
+      refDate: g.expiryDate,
+      daysLeft,
+    });
+  }
+
+  const milestones = await db
+    .select({ id: schema.milestones.id, title: schema.milestones.title, dueDate: schema.milestones.dueDate, job: schema.opportunities.title })
+    .from(schema.milestones)
+    .innerJoin(schema.contracts, eq(schema.contracts.id, schema.milestones.contractId))
+    .innerJoin(schema.opportunities, eq(schema.opportunities.id, schema.contracts.opportunityId))
+    .where(and(eq(schema.milestones.done, false), eq(schema.contracts.status, "active"), isNotNull(schema.milestones.dueDate)));
+
+  for (const m of milestones) {
+    if (!m.dueDate) continue;
+    const daysLeft = daysBetween(today, m.dueDate);
+    const threshold = alertThresholdFor(daysLeft, settings.deadlineReminderDays);
+    if (threshold === null) continue;
+    items.push({
+      kind: "milestone",
+      subjectId: m.id,
+      title: `${m.title} — ${m.job}`,
+      detail: `due ${formatDate(m.dueDate)} (${describeDaysLeft(daysLeft)})`,
+      thresholdDays: threshold,
+      refDate: m.dueDate,
+      daysLeft,
+    });
+  }
+
   if (items.length === 0) return items;
 
   // Drop anything already alerted at this threshold.
@@ -121,12 +184,16 @@ export async function alertRecipients(): Promise<string[]> {
 export function buildDigest(orgName: string, items: AlertItem[], appUrl: string | undefined) {
   const docs = items.filter((i) => i.kind === "document_expiry").sort((a, b) => a.daysLeft - b.daysLeft);
   const bids = items.filter((i) => i.kind === "deadline").sort((a, b) => a.daysLeft - b.daysLeft);
+  const guarantees = items.filter((i) => i.kind === "guarantee_expiry").sort((a, b) => a.daysLeft - b.daysLeft);
+  const milestones = items.filter((i) => i.kind === "milestone").sort((a, b) => a.daysLeft - b.daysLeft);
   const expired = docs.filter((d) => d.daysLeft < 0).length;
 
   const parts: string[] = [];
   if (expired > 0) parts.push(`${expired} expired`);
   if (docs.length - expired > 0) parts.push(`${docs.length - expired} expiring`);
   if (bids.length > 0) parts.push(`${bids.length} bid deadline${bids.length === 1 ? "" : "s"}`);
+  if (guarantees.length > 0) parts.push(`${guarantees.length} guarantee${guarantees.length === 1 ? "" : "s"}`);
+  if (milestones.length > 0) parts.push(`${milestones.length} milestone${milestones.length === 1 ? "" : "s"}`);
   const subject = `[${orgName} BidOS] ${parts.join(", ")}`;
 
   const section = (heading: string, list: AlertItem[]) =>
@@ -135,6 +202,8 @@ export function buildDigest(orgName: string, items: AlertItem[], appUrl: string 
     `Daily alert from ${orgName} BidOS.\n\n` +
     section("Compliance documents", docs) +
     section("Bid deadlines", bids) +
+    section("Bank guarantees", guarantees) +
+    section("Contract milestones", milestones) +
     (appUrl ? `Open BidOS: ${appUrl}\n` : "");
 
   const htmlSection = (heading: string, list: AlertItem[]) =>
@@ -148,6 +217,8 @@ export function buildDigest(orgName: string, items: AlertItem[], appUrl: string 
     `<p>Daily alert from <strong>${escapeHtml(orgName)} BidOS</strong>.</p>` +
     htmlSection("Compliance documents", docs) +
     htmlSection("Bid deadlines", bids) +
+    htmlSection("Bank guarantees", guarantees) +
+    htmlSection("Contract milestones", milestones) +
     (appUrl ? `<p><a href="${escapeHtml(appUrl)}">Open BidOS</a></p>` : "") +
     `</div>`;
 
@@ -164,6 +235,8 @@ export async function runAlertJob(options: { dryRun?: boolean; today?: string } 
     recipients,
     documentAlerts: items.filter((i) => i.kind === "document_expiry").length,
     deadlineAlerts: items.filter((i) => i.kind === "deadline").length,
+    guaranteeAlerts: items.filter((i) => i.kind === "guarantee_expiry").length,
+    milestoneAlerts: items.filter((i) => i.kind === "milestone").length,
     emailSent: false,
     dryRun,
   };

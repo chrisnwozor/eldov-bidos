@@ -11,7 +11,7 @@ import { getDb, schema } from "@/db";
 import { canEdit, requireUser } from "@/lib/auth/dal";
 import { getDocumentStatus } from "@/lib/compliance";
 import { formatDate, formatDateTime, todayIn } from "@/lib/dates";
-import { listActiveUsers } from "@/lib/queries";
+import { listActiveUsers, listCompanies } from "@/lib/queries";
 import { ACCEPT_ATTRIBUTE } from "@/lib/storage";
 import { archiveDocumentAction, updateDocumentAction, uploadDocumentFileAction } from "../actions";
 
@@ -56,6 +56,8 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
       .where(eq(schema.opportunityRequirements.documentId, id)),
     listActiveUsers(),
   ]);
+  const companies = await listCompanies();
+  const companyName = companies.find((c) => c.id === doc.companyId)?.name ?? "—";
 
   const { status, daysLeft } = getDocumentStatus(doc.expiryDate, todayIn());
   const current = files.find((f) => f.isCurrent);
@@ -65,7 +67,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
     <>
       <div className="mb-2 text-sm"><Link href="/documents" className="text-slate-500 hover:underline">← Compliance vault</Link></div>
       {saved ? <div className="mb-4"><Notice tone="success">Document saved.</Notice></div> : null}
-      <PageHeader title={doc.title} description={`${doc.docType} · ${doc.category}`} actions={<DocumentStatusBadge status={status} />} />
+      <PageHeader title={doc.title} description={`${companyName} · ${doc.docType} · ${doc.category}`} actions={<DocumentStatusBadge status={status} />} />
 
       {status === "expired" ? (
         <div className="mb-4"><Notice tone="error">This document has expired. Bids that need it can&apos;t be submitted until it&apos;s renewed. Upload the new certificate and update the expiry date.</Notice></div>
@@ -80,7 +82,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
             {editable ? (
               <ActionForm action={updateDocumentAction} className="space-y-4 p-4">
                 <input type="hidden" name="id" value={doc.id} />
-                <DocumentFields doc={doc} users={users} />
+                <DocumentFields doc={doc} users={users} companies={companies} />
                 <SubmitButton>Save changes</SubmitButton>
               </ActionForm>
             ) : (

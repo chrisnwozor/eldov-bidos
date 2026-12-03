@@ -96,3 +96,10 @@ function zoneOffsetMs(instant: Date, timeZone: string): number {
   const truncated = Math.floor(instant.getTime() / 60000) * 60000;
   return asIfUtc - truncated;
 }
+
+/** Adds whole days to a YYYY-MM-DD key. */
+export function addDays(key: string, days: number): string {
+  const d = new Date(`${key}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}

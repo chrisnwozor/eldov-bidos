@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
-import { asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Printer } from "lucide-react";
 import { ActionForm, ConfirmSubmitButton, SubmitButton } from "@/components/action-form";
 import { OpportunityFields } from "@/components/opportunity-fields";
 import { DeadlineText, STAGE_LABELS, StageBadge } from "@/components/status";
-import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Notice, PageHeader, Select, type BadgeTone } from "@/components/ui";
+import { Badge, Button, ButtonLink, Card, CardHeader, EmptyState, Field, Input, Notice, PageHeader, Select, type BadgeTone } from "@/components/ui";
 import { getDb, schema } from "@/db";
 import { opportunityStage } from "@/db/schema";
 import { canEdit, requireUser } from "@/lib/auth/dal";
 import { APP_TIME_ZONE, dateKeyIn, daysBetween, formatDate, formatDateTime, todayIn } from "@/lib/dates";
+import { bidCostSummary, bidValidUntil } from "@/lib/finance";
 import { formatNaira } from "@/lib/money";
-import { listActiveUsers, OPEN_STAGES } from "@/lib/queries";
+import { CATEGORY_LABELS } from "@/lib/procurement";
+import { listActiveUsers, listCompanies, OPEN_STAGES } from "@/lib/queries";
 import { REQUIREMENT_LABELS, requirementState, type RequirementState } from "@/lib/readiness";
 import {
   addRequirementAction,
@@ -20,11 +23,13 @@ import {
   changeStageAction,
   deleteOpportunityAction,
   deleteTaskAction,
+  duplicateOpportunityAction,
   linkRequirementAction,
   removeRequirementAction,
   toggleTaskAction,
   updateOpportunityAction,
 } from "../actions";
+import { GuaranteesSection, OpeningSection, OutcomeSection, PricingSection, SubmissionSection, WorkflowProgress } from "./sections";
 
 export const metadata: Metadata = { title: "Bid" };
 
@@ -35,17 +40,22 @@ const REQ_TONES: Record<RequirementState, BadgeTone> = {
   expires_before_deadline: "amber",
 };
 
+const ERRORS: Record<string, string> = {
+  "has-contract": "This bid has a contract, so it can't be deleted.",
+  awarded: "Awarded bids can't be deleted.",
+};
+
 export default async function OpportunityPage({ params, searchParams }: PageProps<"/opportunities/[id]">) {
   const user = await requireUser();
   const { id } = await params;
-  const { saved } = await searchParams;
+  const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const db = getDb();
   const [opp] = await db.select().from(schema.opportunities).where(eq(schema.opportunities.id, id)).limit(1);
   if (!opp) notFound();
 
-  const [requirements, taskRows, documents, users] = await Promise.all([
+  const [requirements, taskRows, documents, users, companies, quoteRows, expenseRows, guaranteeRows, openingRows, supplierRows, contractRows, people] = await Promise.all([
     db
       .select({
         id: schema.opportunityRequirements.id,
@@ -71,15 +81,38 @@ export default async function OpportunityPage({ params, searchParams }: PageProp
       .leftJoin(schema.users, eq(schema.users.id, schema.tasks.assigneeId))
       .where(eq(schema.tasks.opportunityId, id))
       .orderBy(asc(schema.tasks.done), asc(schema.tasks.dueDate), asc(schema.tasks.createdAt)),
+    // Only this company's documents can satisfy its requirements.
     db
       .select({ id: schema.complianceDocuments.id, title: schema.complianceDocuments.title, expiryDate: schema.complianceDocuments.expiryDate })
       .from(schema.complianceDocuments)
-      .where(isNull(schema.complianceDocuments.archivedAt))
+      .where(and(isNull(schema.complianceDocuments.archivedAt), eq(schema.complianceDocuments.companyId, opp.companyId)))
       .orderBy(asc(schema.complianceDocuments.title)),
     listActiveUsers(),
+    listCompanies(),
+    db
+      .select({
+        id: schema.quotes.id,
+        supplierName: schema.suppliers.name,
+        description: schema.quotes.description,
+        amountKobo: schema.quotes.amountKobo,
+        validUntil: schema.quotes.validUntil,
+        selected: schema.quotes.selected,
+      })
+      .from(schema.quotes)
+      .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.quotes.supplierId))
+      .where(eq(schema.quotes.opportunityId, id))
+      .orderBy(asc(schema.quotes.amountKobo)),
+    db.select().from(schema.bidExpenses).where(eq(schema.bidExpenses.opportunityId, id)).orderBy(asc(schema.bidExpenses.createdAt)),
+    db.select().from(schema.guarantees).where(eq(schema.guarantees.opportunityId, id)).orderBy(asc(schema.guarantees.createdAt)),
+    db.select().from(schema.bidOpeningResults).where(eq(schema.bidOpeningResults.opportunityId, id)),
+    db.select({ id: schema.suppliers.id, name: schema.suppliers.name }).from(schema.suppliers).orderBy(asc(schema.suppliers.name)),
+    db.select({ id: schema.contracts.id }).from(schema.contracts).where(eq(schema.contracts.opportunityId, id)).limit(1),
+    db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users),
   ]);
 
   const today = todayIn();
+  const nameOf = (userId: string | null) => people.find((p) => p.id === userId)?.name ?? null;
+  const companyName = companies.find((c) => c.id === opp.companyId)?.name ?? "Archived company";
   const reqs = requirements.map((r) => ({
     ...r,
     state: requirementState(r.documentId ? { expiryDate: r.expiryDate, archived: r.archivedAt !== null } : null, today, opp.submissionDeadline),
@@ -90,16 +123,51 @@ export default async function OpportunityPage({ params, searchParams }: PageProp
   const isOpen = OPEN_STAGES.includes(opp.stage);
   const editable = canEdit(user);
   const openTasks = taskRows.filter((t) => !t.done).length;
+  const summary = bidCostSummary({
+    bidPrice: opp.bidPriceKobo,
+    tenderFee: opp.tenderFeeKobo,
+    selectedQuotes: quoteRows.filter((q) => q.selected).map((q) => q.amountKobo),
+    expenses: expenseRows.map((e) => e.amountKobo),
+  });
+  const contractId = contractRows[0]?.id ?? null;
+  const decided = ["won", "lost", "cancelled"].includes(opp.stage);
+  const steps = [
+    { label: "Identified", done: true, current: opp.stage === "identified" && !opp.approvedAt },
+    { label: "Preparing", done: opp.stage !== "identified" || Boolean(opp.approvedAt), current: opp.stage === "preparing" && !opp.approvedAt },
+    { label: "Approved", done: Boolean(opp.approvedAt), current: Boolean(opp.approvedAt) && !opp.submittedAt && isOpen },
+    { label: "Submitted", done: Boolean(opp.submittedAt), current: opp.stage === "submitted" },
+    { label: opp.stage === "lost" ? "Not awarded" : opp.stage === "cancelled" ? "Cancelled" : "Awarded", done: decided, current: decided && !contractId },
+    { label: "Contract", done: Boolean(contractId), current: Boolean(contractId) },
+  ];
+  const blockers = problems.map((p) => `${p.label} (${REQUIREMENT_LABELS[p.state].toLowerCase()})`);
+  if (opp.bidPriceKobo === null) blockers.push("no bid price set");
+  const schedule = [
+    ["Pre-bid meeting", opp.preBidMeetingAt ? formatDateTime(opp.preBidMeetingAt) : null],
+    ["Site visit", opp.siteVisitAt ? formatDateTime(opp.siteVisitAt) : null],
+    ["Clarifications by", opp.clarificationDeadline ? formatDate(opp.clarificationDeadline) : null],
+    ["Submission deadline", opp.submissionDeadline ? formatDateTime(opp.submissionDeadline) : null],
+    ["Bid opening", opp.bidOpeningAt ? formatDateTime(opp.bidOpeningAt) : null],
+    ["Bid valid until", formatMaybe(bidValidUntil(opp.submissionDeadline, opp.bidValidityDays))],
+  ].filter((row): row is [string, string] => row[1] !== null);
+  const suggestedBidSecurity = opp.bidPriceKobo ? (opp.bidPriceKobo * BigInt(2)) / BigInt(100) : null;
 
   return (
     <>
       <div className="mb-2 text-sm"><Link href="/opportunities" className="text-slate-500 hover:underline">← Bids & tenders</Link></div>
-      {saved ? <div className="mb-4"><Notice tone="success">Bid saved.</Notice></div> : null}
+      {sp.saved ? <div className="mb-4"><Notice tone="success">Bid saved.</Notice></div> : null}
+      {typeof sp.error === "string" && ERRORS[sp.error] ? <div className="mb-4"><Notice tone="error">{ERRORS[sp.error]}</Notice></div> : null}
       <PageHeader
         title={opp.title}
-        description={`${opp.buyer}${opp.referenceNumber ? ` · ${opp.referenceNumber}` : ""}`}
-        actions={<StageBadge stage={opp.stage} />}
+        description={`${companyName} → ${opp.buyer}${opp.referenceNumber ? ` · ${opp.referenceNumber}` : ""}`}
+        actions={
+          <>
+            <ButtonLink href={`/opportunities/${opp.id}/pack`} variant="secondary"><Printer className="size-4" aria-hidden /> Bid pack checklist</ButtonLink>
+            <StageBadge stage={opp.stage} />
+          </>
+        }
       />
+
+      <WorkflowProgress steps={steps} />
 
       {isOpen && problems.length > 0 ? (
         <div className="mb-4">
@@ -121,18 +189,34 @@ export default async function OpportunityPage({ params, searchParams }: PageProp
           <p className={`mt-1 text-xl font-semibold ${ready < reqs.length ? "text-amber-700" : "text-emerald-700"}`}>{ready}/{reqs.length}</p>
         </div>
         <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+          <p className="text-xs font-medium text-slate-500">Bid price</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">{formatNaira(opp.bidPriceKobo)}</p>
+          {summary.marginPercent !== null ? <span className={`text-xs ${summary.marginPercent < 0 ? "text-red-700" : "text-emerald-700"}`}>Margin {summary.marginPercent}%</span> : null}
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
           <p className="text-xs font-medium text-slate-500">Open tasks</p>
           <p className="mt-1 text-xl font-semibold text-slate-900">{openTasks}</p>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-          <p className="text-xs font-medium text-slate-500">Estimated value</p>
-          <p className="mt-1 text-sm font-semibold text-slate-900">{formatNaira(opp.estimatedValueKobo)}</p>
-        </div>
       </div>
+
+      <nav aria-label="Sections" className="mb-4 flex flex-wrap gap-1 text-xs">
+        {[
+          ["#documents", "Documents"],
+          ["#tasks", "Tasks"],
+          ["#pricing", "Pricing"],
+          ["#guarantees", "Guarantees"],
+          ["#submission", "Approval & submission"],
+          ["#opening", "Bid opening"],
+          ["#outcome", "Outcome"],
+          ["#details", "Details"],
+        ].map(([href, label]) => (
+          <a key={href} href={href} className="rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-700 hover:bg-slate-50">{label}</a>
+        ))}
+      </nav>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
-          <Card>
+          <Card id="documents">
             <CardHeader
               title="Required documents"
               description="Link each eligibility requirement to a document in the vault."
@@ -207,7 +291,7 @@ export default async function OpportunityPage({ params, searchParams }: PageProp
             ) : null}
           </Card>
 
-          <Card>
+          <Card id="tasks">
             <CardHeader title="Tasks" description="What needs doing before submission." />
             {taskRows.length === 0 ? (
               <EmptyState title="No tasks yet" />
@@ -270,16 +354,61 @@ export default async function OpportunityPage({ params, searchParams }: PageProp
             ) : null}
           </Card>
 
-          <Card>
+
+          <div id="pricing">
+            <PricingSection
+              opportunityId={opp.id}
+              summary={summary}
+              tenderFee={opp.tenderFeeKobo}
+              quotes={quoteRows}
+              expenses={expenseRows}
+              suppliers={supplierRows}
+              editable={editable}
+            />
+          </div>
+          <div id="guarantees">
+            <GuaranteesSection
+              opportunityId={opp.id}
+              editable={editable}
+              suggestedBidSecurity={suggestedBidSecurity}
+              guarantees={guaranteeRows.map((g) => ({ ...g, expired: g.expiryDate !== null && g.expiryDate < today }))}
+            />
+          </div>
+          <div id="submission">
+            <SubmissionSection
+              opportunityId={opp.id}
+              approvedAt={opp.approvedAt}
+              approverName={nameOf(opp.approvedById)}
+              approvalNote={opp.approvalNote}
+              submittedAt={opp.submittedAt}
+              submitterName={nameOf(opp.submittedById)}
+              submissionMethod={opp.submissionMethod}
+              submissionReference={opp.submissionReference}
+              blockers={blockers}
+              isAdmin={user.role === "admin"}
+              editable={editable}
+              validUntil={bidValidUntil(opp.submittedAt ? opp.submissionDeadline ?? opp.submittedAt : null, opp.bidValidityDays)}
+            />
+          </div>
+          <div id="opening">
+            <OpeningSection opportunityId={opp.id} results={openingRows} bidOpeningAt={opp.bidOpeningAt} ourPrice={opp.bidPriceKobo} editable={editable} />
+          </div>
+          <div id="outcome">
+            <OutcomeSection opportunityId={opp.id} stage={opp.stage} outcomeNote={opp.outcomeNote} contractId={contractId} bidPrice={opp.bidPriceKobo} editable={editable} />
+          </div>
+
+          <Card id="details">
             <CardHeader title="Bid details" />
             {editable ? (
               <ActionForm action={updateOpportunityAction} className="space-y-4 p-4">
                 <input type="hidden" name="id" value={opp.id} />
-                <OpportunityFields opp={opp} users={users} />
+                <OpportunityFields opp={opp} users={users} companies={companies} />
                 <SubmitButton>Save changes</SubmitButton>
               </ActionForm>
             ) : (
               <dl className="grid gap-3 p-4 text-sm sm:grid-cols-2">
+                <div><dt className="text-slate-500">Category</dt><dd>{opp.category ? CATEGORY_LABELS[opp.category as keyof typeof CATEGORY_LABELS] ?? opp.category : "—"}</dd></div>
+                <div><dt className="text-slate-500">Method</dt><dd>{opp.procurementMethod ?? "—"}</dd></div>
                 <div><dt className="text-slate-500">Location</dt><dd>{opp.location ?? "—"}</dd></div>
                 <div><dt className="text-slate-500">Estimated value</dt><dd>{formatNaira(opp.estimatedValueKobo)}</dd></div>
                 <div className="sm:col-span-2"><dt className="text-slate-500">Notes</dt><dd className="whitespace-pre-wrap">{opp.notes ?? "—"}</dd></div>
@@ -289,6 +418,22 @@ export default async function OpportunityPage({ params, searchParams }: PageProp
         </div>
 
         <div className="min-w-0 space-y-6">
+          <Card>
+            <CardHeader title="Schedule" />
+            {schedule.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-slate-500">No dates set yet.</p>
+            ) : (
+              <dl className="divide-y divide-slate-100 text-sm">
+                {schedule.map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-3 px-4 py-2.5">
+                    <dt className="text-slate-500">{label}</dt>
+                    <dd className="text-right font-medium text-slate-900">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </Card>
+
           {editable ? (
             <Card className="p-4">
               <p className="text-sm font-medium text-slate-900">Stage</p>
@@ -306,10 +451,28 @@ export default async function OpportunityPage({ params, searchParams }: PageProp
             </Card>
           ) : null}
 
-          {user.role === "admin" ? (
+          {editable && companies.length > 1 ? (
+            <Card className="p-4">
+              <p className="text-sm font-medium text-slate-900">Bid with another company</p>
+              <p className="mt-1 text-xs text-slate-500">Copies the tender details and requirements to a new bid, linked to that company&apos;s documents.</p>
+              <form action={duplicateOpportunityAction} className="mt-3 flex gap-2">
+                <input type="hidden" name="id" value={opp.id} />
+                <label htmlFor="dup-company" className="sr-only">Company</label>
+                <Select id="dup-company" name="companyId" defaultValue="">
+                  <option value="" disabled>Choose company…</option>
+                  {companies.filter((c) => c.id !== opp.companyId).map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </Select>
+                <Button type="submit" variant="secondary">Copy</Button>
+              </form>
+            </Card>
+          ) : null}
+
+          {user.role === "admin" && !contractId ? (
             <Card className="p-4">
               <p className="text-sm font-medium text-slate-900">Delete bid</p>
-              <p className="mt-1 text-xs text-slate-500">Removes the bid with its requirements and tasks. Documents in the vault are not affected.</p>
+              <p className="mt-1 text-xs text-slate-500">Removes the bid with its requirements, quotes and tasks. Documents in the vault are not affected.</p>
               <form action={deleteOpportunityAction} className="mt-3">
                 <input type="hidden" name="id" value={opp.id} />
                 <ConfirmSubmitButton message="Delete this bid permanently? This can't be undone.">Delete bid</ConfirmSubmitButton>
@@ -320,4 +483,8 @@ export default async function OpportunityPage({ params, searchParams }: PageProp
       </div>
     </>
   );
+}
+
+function formatMaybe(value: Date | null): string | null {
+  return value ? formatDateTime(value) : null;
 }

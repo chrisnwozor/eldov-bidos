@@ -5,12 +5,25 @@ import { Field, Input, Select, Textarea } from "./ui";
 export function DocumentFields({
   doc,
   users,
+  companies,
+  defaultCompanyId,
 }: {
-  doc?: Pick<ComplianceDocument, "docType" | "title" | "referenceNumber" | "issuingAuthority" | "issueDate" | "expiryDate" | "ownerId" | "notes">;
+  doc?: Pick<ComplianceDocument, "companyId" | "docType" | "title" | "referenceNumber" | "issuingAuthority" | "issueDate" | "expiryDate" | "ownerId" | "notes">;
   users: { id: string; name: string }[];
+  companies: { id: string; name: string }[];
+  defaultCompanyId?: string;
 }) {
+  const companyValue = doc?.companyId ?? defaultCompanyId ?? (companies.length === 1 ? companies[0].id : "");
   return (
     <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Company" htmlFor="companyId" className="sm:col-span-2" hint="Which company this certificate belongs to.">
+        <Select id="companyId" name="companyId" defaultValue={companyValue} required>
+          <option value="" disabled>Choose a company…</option>
+          {companies.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </Select>
+      </Field>
       <Field label="Document type" htmlFor="docType">
         <Select id="docType" name="docType" defaultValue={doc?.docType ?? ""} required>
           <option value="" disabled>Choose a type…</option>

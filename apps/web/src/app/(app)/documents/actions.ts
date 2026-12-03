@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -27,6 +27,7 @@ const optionalDate = z
 
 const documentSchema = z
   .object({
+    companyId: z.uuid("Choose a company."),
     docType: z.string().refine((v) => DOCUMENT_TYPES.some((t) => t.type === v), "Choose a document type."),
     title: optionalText(200),
     referenceNumber: optionalText(100),
@@ -45,6 +46,7 @@ const documentSchema = z
 
 function readForm(formData: FormData) {
   const input = documentSchema.parse({
+    companyId: String(formData.get("companyId") ?? ""),
     docType: String(formData.get("docType") ?? ""),
     title: String(formData.get("title") ?? ""),
     referenceNumber: String(formData.get("referenceNumber") ?? ""),
@@ -62,6 +64,15 @@ function readForm(formData: FormData) {
   };
 }
 
+async function assertCompany(companyId: string) {
+  const [company] = await getDb()
+    .select({ id: schema.companies.id })
+    .from(schema.companies)
+    .where(and(eq(schema.companies.id, companyId), isNull(schema.companies.archivedAt)))
+    .limit(1);
+  if (!company) throw new UserFacingError("Choose a company.");
+}
+
 function uploadedFile(formData: FormData): File | null {
   const file = formData.get("file");
   return file instanceof File && file.size > 0 ? file : null;
@@ -72,6 +83,7 @@ export async function createDocumentAction(_prev: ActionState, formData: FormDat
   try {
     const user = await assertCanEdit();
     const input = readForm(formData);
+    await assertCompany(input.companyId);
     const file = uploadedFile(formData);
     if (file) {
       const problem = await validateUpload(file);
@@ -102,6 +114,7 @@ export async function updateDocumentAction(_prev: ActionState, formData: FormDat
     const user = await assertCanEdit();
     const id = z.uuid().parse(formData.get("id"));
     const input = readForm(formData);
+    await assertCompany(input.companyId);
     const [doc] = await getDb()
       .update(schema.complianceDocuments)
       .set({ ...input, updatedAt: new Date() })

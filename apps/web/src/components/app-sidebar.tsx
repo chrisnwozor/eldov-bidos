@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, FileCheck2, Gavel, LayoutDashboard, LogOut, Menu, Settings, UserCircle, Users, X } from "lucide-react";
+import { Activity, BarChart3, Building2, FileCheck2, FileSignature, Gavel, LayoutDashboard, LogOut, Menu, Settings, Truck, UserCircle, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -8,8 +8,12 @@ import { cn } from "./ui";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, adminOnly: false },
+  { href: "/companies", label: "Companies", icon: Building2, adminOnly: false },
   { href: "/documents", label: "Compliance vault", icon: FileCheck2, adminOnly: false },
   { href: "/opportunities", label: "Bids & tenders", icon: Gavel, adminOnly: false },
+  { href: "/contracts", label: "Contracts", icon: FileSignature, adminOnly: false },
+  { href: "/suppliers", label: "Suppliers", icon: Truck, adminOnly: false },
+  { href: "/reports", label: "Reports", icon: BarChart3, adminOnly: false },
   { href: "/activity", label: "Activity", icon: Activity, adminOnly: false },
   { href: "/users", label: "Users", icon: Users, adminOnly: true },
   { href: "/settings", label: "Settings", icon: Settings, adminOnly: true },

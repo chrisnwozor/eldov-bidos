@@ -58,8 +58,8 @@ export function Field({ label, htmlFor, hint, children, className }: { label: st
   );
 }
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cn("min-w-0 rounded-lg border border-slate-200 bg-white", className)}>{children}</section>;
+export function Card({ className, children, id }: { className?: string; children: ReactNode; id?: string }) {
+  return <section id={id} className={cn("min-w-0 scroll-mt-4 rounded-lg border border-slate-200 bg-white", className)}>{children}</section>;
 }
 
 export function CardHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {

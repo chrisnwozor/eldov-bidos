@@ -8,6 +8,20 @@
       "when": 1796257331118,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796264670657,
+      "tag": "0001_companies-and-contracts",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796264727430,
+      "tag": "0002_bid-schedule",
+      "breakpoints": true
     }
   ]
 }

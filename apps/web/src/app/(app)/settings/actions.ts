@@ -70,12 +70,12 @@ export async function runAlertsNowAction(): Promise<ActionState> {
       actorId: admin.id,
       action: "alerts_run",
       entityType: "settings",
-      summary: `${admin.name} ran the alert check (${result.documentAlerts} document, ${result.deadlineAlerts} deadline alerts)`,
+      summary: `${admin.name} ran the alert check (${result.documentAlerts} document, ${result.deadlineAlerts} deadline, ${result.guaranteeAlerts} guarantee, ${result.milestoneAlerts} milestone alerts)`,
     });
     if (!result.emailSent) {
       return { ok: "Checked. Nothing new to alert about — each alert is only sent once per threshold." };
     }
-    return { ok: `Sent ${result.documentAlerts} document and ${result.deadlineAlerts} deadline alert(s) to ${result.recipients.join(", ")}.` };
+    return { ok: `Sent ${result.documentAlerts} document, ${result.deadlineAlerts} deadline, ${result.guaranteeAlerts} guarantee and ${result.milestoneAlerts} milestone alert(s) to ${result.recipients.join(", ")}.` };
   } catch (error) {
     return toActionError(error);
   }
