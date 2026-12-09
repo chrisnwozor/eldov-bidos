@@ -34,3 +34,9 @@ variable "unique_suffix" {
     error_message = "Use 3-6 lowercase letters or numbers."
   }
 }
+
+variable "app_image_tag" {
+  description = "Docker image tag to deploy"
+  type        = string
+  default     = "v1"
+}

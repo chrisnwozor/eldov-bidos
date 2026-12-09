@@ -9,3 +9,7 @@ output "acr_login_server" {
 output "container_app_environment_name" {
   value = azurerm_container_app_environment.main.name
 }
+
+output "app_url" {
+  value = "https://${azurerm_container_app.web.ingress[0].fqdn}"
+}
