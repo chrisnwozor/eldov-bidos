@@ -1,8 +1,8 @@
-import type { DemoOpportunityStoreState } from "@/lib/data/domain"
+import type { OpportunityWorkflowState } from "@/lib/data/repository"
 import { createIntakeReviewForOpportunity } from "@/lib/intake-review-defaults"
 
 export function selectOpportunity(
-  state: DemoOpportunityStoreState,
+  state: OpportunityWorkflowState,
   opportunityId: string
 ) {
   return (
@@ -16,7 +16,7 @@ export function selectOpportunity(
  * makes the intake-review route work for manually added opportunities.
  */
 export function selectIntakeReview(
-  state: DemoOpportunityStoreState,
+  state: OpportunityWorkflowState,
   opportunityId: string
 ) {
   const storedReview = state.intakeReviews.find(

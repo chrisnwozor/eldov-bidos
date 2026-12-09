@@ -78,7 +78,7 @@ describe("opportunity localStorage validation", () => {
     ).toBe(true)
   })
 
-  it("restores the default seed when stored data is corrupt", () => {
+  it("rejects stored state that has no workflow arrays", () => {
     const parsed = parseStoredOpportunityState("{}")
 
     expect(parsed).toBeNull()

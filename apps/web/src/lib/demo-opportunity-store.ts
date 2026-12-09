@@ -1690,6 +1690,10 @@ function updateOpportunityFromReviewValues({
   complete: boolean
 }): Opportunity {
   const currency = getCurrencyCode(values.currency)
+  const completedTransition = getOpportunityStageTransition(
+    opportunity.stage,
+    { type: "intake-review-completed" }
+  )
 
   return {
     ...opportunity,
@@ -1702,8 +1706,14 @@ function updateOpportunityFromReviewValues({
     deadline:
       getSubmissionDeadlineDate(values.submissionDeadline) ||
       opportunity.deadline,
-    stage: complete ? "Assessment" : opportunity.stage,
-    readiness: complete ? 20 : opportunity.readiness,
+    stage:
+      complete && completedTransition
+        ? completedTransition.stage
+        : opportunity.stage,
+    readiness:
+      complete && completedTransition
+        ? (completedTransition.readiness ?? opportunity.readiness)
+        : opportunity.readiness,
     currency,
     estimatedValue: getNumericEstimatedValue(values.estimatedValue),
     value: getOpportunityValueLabel(values.estimatedValue, currency),

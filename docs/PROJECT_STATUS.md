@@ -57,9 +57,10 @@ Milestone 1 (Prototype Stabilization) is complete for the prototype scope:
 - Document expiry: the dashboard has a "Documents expiring" panel for expired
   documents and the 7, 14 and 30 day windows. The rules live in the pure module
   `src/lib/compliance-expiry.ts`.
-- Tests: Vitest + React Testing Library are configured. `npm test` runs 45 tests
-  covering hydration/validation, stage transitions, expiry status, compliance
-  matching, assessment scoring, approval blockers and submission readiness.
+- Tests: Vitest + React Testing Library are configured. `npm test` runs 49 tests
+  covering hydration/validation and corrupt-storage recovery, generated intake
+  reviews, stage transitions, expiry status, compliance matching, assessment
+  scoring, approval blockers and submission readiness.
 - Documentation: architecture and roadmap now describe the planned Azure
   platform, clearly marked PLANNED, NOT BUILT. The web README describes the
   product, local setup, structure and prototype limits.
@@ -179,9 +180,10 @@ infrastructure separately.
 - Root command: `npm test`.
 - Web commands: `npm run test --workspace=web`,
   `npm run test:watch --workspace=web`.
-- Current result: 45 passing tests across 7 files.
-- Covered: localStorage parsing/hydration/validation, repository hydration and
-  writes, opportunity stage transitions, document expiry status and buckets,
+- Current result: 49 passing tests across 9 files.
+- Covered: localStorage parsing/hydration/validation, repository hydration,
+  writes and corrupt-storage recovery, generated intake reviews for manual
+  opportunities, opportunity stage transitions, document expiry status and buckets,
   compliance matching/scoring/blockers, weighted assessment scoring and
   recommendation thresholds, approval blockers, checklist gates and submission
   readiness.

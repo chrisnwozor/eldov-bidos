@@ -1,16 +1,17 @@
 import type {
   ComplianceDocumentInput,
   ComplianceDocumentRecord,
-  DemoOpportunityStoreState,
   DemoOpportunityUpdateResult,
   DemoTenderUploadInput,
   Opportunity,
   OpportunityAssessmentDecisionUpdate,
   OpportunityAssessmentItem,
+  OpportunityAssessmentRecord,
   OpportunityAssessmentTaskUpdate,
   OpportunityComplianceReviewRecord,
   OpportunitySubmissionApprovalUpdate,
   OpportunitySubmissionChecklistItemUpdate,
+  OpportunitySubmissionRecord,
   OpportunitySubmissionRecordInput,
   TenderIntakeReview,
   TenderIntakeReviewDraftValues,
@@ -23,7 +24,7 @@ import type { ComplianceRequirementReviewUpdate } from "@/lib/data/domain"
  * The UI reads snapshots through the subscribe/getSnapshot pair and writes
  * through the async methods. The current implementation stores data in the
  * browser (demo mode). A future HTTP implementation implements the same
- * interface, and only `@/lib/data/index.ts` changes.
+ * interface, and only `@/lib/data/active-repository.ts` changes.
  *
  * Snapshot reads are intentionally synchronous so React can render the current
  * cached state. Writes must always go through the async methods.
@@ -38,7 +39,21 @@ export type RepositoryConnection<TState> = {
   getIsHydratedServer(): boolean
 }
 
-export type OpportunityRepository = RepositoryConnection<DemoOpportunityStoreState> & {
+/**
+ * All workflow records for the signed-in workspace. This is the cache shape the
+ * screens render from. An HTTP implementation can fill it from an initial
+ * workspace read and keep it fresh after each write.
+ */
+export type OpportunityWorkflowState = {
+  version: 1
+  opportunities: Opportunity[]
+  intakeReviews: TenderIntakeReview[]
+  complianceReviews: OpportunityComplianceReviewRecord[]
+  assessments: OpportunityAssessmentRecord[]
+  submissions: OpportunitySubmissionRecord[]
+}
+
+export type OpportunityRepository = RepositoryConnection<OpportunityWorkflowState> & {
   // Opportunity CRUD
   list(): Promise<Opportunity[]>
   get(id: string): Promise<Opportunity | null>
@@ -47,7 +62,6 @@ export type OpportunityRepository = RepositoryConnection<DemoOpportunityStoreSta
   delete(id: string): Promise<void>
 
   // Intake review
-  getIntakeReview(opportunityId: string): Promise<TenderIntakeReview | null>
   saveIntakeReviewDraft(
     opportunityId: string,
     values: TenderIntakeReviewDraftValues,
@@ -102,11 +116,6 @@ export type OpportunityRepository = RepositoryConnection<DemoOpportunityStoreSta
     opportunityId: string,
     input: OpportunitySubmissionRecordInput
   ): Promise<DemoOpportunityUpdateResult>
-
-  // Read helper for workflow pages
-  getComplianceReview(
-    opportunityId: string
-  ): Promise<OpportunityComplianceReviewRecord | null>
 }
 
 export type ComplianceDocumentRepository = RepositoryConnection<{

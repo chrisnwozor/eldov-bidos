@@ -79,7 +79,6 @@ export type {
   ComplianceRequirementReviewOverride,
   ComplianceRequirementReviewUpdate,
   ComplianceReviewStatus,
-  DemoOpportunityStoreState,
   DemoOpportunityUpdateResult,
   DemoTenderUploadInput,
   ManagementDecisionStatus,
@@ -136,6 +135,7 @@ export type {
 } from "@/lib/assessment-scoring"
 
 export {
+  countDocumentsNeedingExpiryAttention,
   documentExpiryBucketIds,
   documentExpiryBuckets,
   groupDocumentsByExpiry,

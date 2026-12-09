@@ -1,12 +1,11 @@
 "use client"
 
-import Link from "next/link"
 import { PlusIcon, UploadIcon } from "lucide-react"
 import { useMemo } from "react"
 
 import {
+  countDocumentsNeedingExpiryAttention,
   getComplianceDocumentStatus,
-  getDaysUntilExpiry,
   groupDocumentsByExpiry,
   useComplianceDocuments,
   useOpportunities,
@@ -58,17 +57,7 @@ function getDashboardMetrics({
   const awaitingApproval = opportunities.filter(
     (opportunity) => opportunity.stage === "Awaiting Approval"
   ).length
-  const expiringSoon = documents.filter((document) => {
-    if (!document.expiryDate) {
-      return false
-    }
-
-    const daysUntilExpiry = getDaysUntilExpiry(document.expiryDate, today)
-
-    return (
-      document.fileName !== null && daysUntilExpiry >= 0 && daysUntilExpiry <= 30
-    )
-  }).length
+  const expiringSoon = countDocumentsNeedingExpiryAttention(documents, today)
 
   return [
     {
@@ -92,7 +81,7 @@ function getDashboardMetrics({
       label: "Compliance Issues",
       value: complianceIssues,
       detail: "Missing, expiring or review-required documents",
-      helper: `${expiringSoon} expiring within 30 days`,
+      helper: `${expiringSoon} expired or expiring within 30 days`,
       tone: "risk",
     },
     {
@@ -186,19 +175,13 @@ export function DashboardClient() {
           </p>
         </div>
         <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row">
-          <Button
-            className="w-full rounded-lg bg-slate-950 hover:bg-slate-800 sm:w-auto"
-            nativeButton={false}
-            render={<Link href="/opportunities" />}
-          >
+          <Button className="w-full rounded-lg bg-slate-950 hover:bg-slate-800 sm:w-auto">
             <PlusIcon aria-hidden="true" />
             Add Opportunity
           </Button>
           <Button
             variant="outline"
             className="w-full rounded-lg bg-white sm:w-auto"
-            nativeButton={false}
-            render={<Link href="/opportunities" />}
           >
             <UploadIcon aria-hidden="true" />
             Upload Tender

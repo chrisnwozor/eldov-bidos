@@ -1,5 +1,4 @@
 import { demoOpportunityStore } from "@/lib/demo-opportunity-store"
-import { createIntakeReviewForOpportunity } from "@/lib/intake-review-defaults"
 import type { OpportunityRepository } from "@/lib/data/repository"
 
 /**
@@ -45,23 +44,6 @@ export function createLocalOpportunityRepository(): OpportunityRepository {
 
     async delete(id) {
       demoOpportunityStore.archiveOpportunity(id)
-    },
-
-    async getIntakeReview(opportunityId) {
-      const state = demoOpportunityStore.getSnapshot()
-      const review = state.intakeReviews.find(
-        (item) => item.opportunityId === opportunityId
-      )
-
-      if (review) {
-        return review
-      }
-
-      const opportunity = state.opportunities.find(
-        (item) => item.id === opportunityId
-      )
-
-      return opportunity ? createIntakeReviewForOpportunity(opportunity) : null
     },
 
     async saveIntakeReviewDraft(
@@ -138,16 +120,6 @@ export function createLocalOpportunityRepository(): OpportunityRepository {
       return demoOpportunityStore.recordOpportunitySubmission(
         opportunityId,
         input
-      )
-    },
-
-    async getComplianceReview(opportunityId) {
-      return (
-        demoOpportunityStore
-          .getSnapshot()
-          .complianceReviews.find(
-            (review) => review.opportunityId === opportunityId
-          ) ?? null
       )
     },
   }

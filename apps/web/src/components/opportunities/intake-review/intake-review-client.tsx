@@ -405,8 +405,7 @@ function IntakeReviewForm({
             {pageTitle}
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-600">
-            Manually confirm tender information from the attached Rivers State
-            Ministry of Works document before it enters assessment.
+            Manually confirm the tender information before it enters assessment.
           </p>
           <OpportunityWorkflowNav
             opportunityId={initialReview.opportunityId}
