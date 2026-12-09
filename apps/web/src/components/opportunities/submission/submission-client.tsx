@@ -20,19 +20,26 @@ import {
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import type { OpportunityOwner } from "@/lib/mock-data"
-import { opportunityOwners } from "@/lib/mock-data"
 import {
+  calculateSubmissionSummary,
+  getApprovalDefinition,
+  getChecklistDefinition,
+  getDirectorBlockers,
+  getReadinessBlockers,
+  opportunityOwners,
   submissionApprovalDefinitions,
   submissionChecklistDefinitions,
-  useDemoOpportunityStore,
+  useOpportunities,
+  type OpportunityOwner,
   type OpportunitySubmissionApproval,
   type OpportunitySubmissionChecklistItem,
+  type OpportunitySubmissionChecklistItemUpdate,
   type OpportunitySubmissionRecord,
   type OpportunitySubmissionRecordInput,
   type SubmissionApprovalId,
   type SubmissionApprovalStatus,
-} from "@/lib/demo-opportunity-store"
+  type SubmissionSummary,
+} from "@/lib/data"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -72,18 +79,6 @@ type ApprovalDraft = {
   reviewerName: string
   reviewDate: string
   notes: string
-}
-
-type SubmissionSummary = {
-  approvedApprovals: number
-  approvalCompletionPercentage: number
-  completedRequiredChecklistItems: number
-  requiredChecklistItems: number
-  checklistCompletionPercentage: number
-  readiness: number
-  allRequiredApprovalsApproved: boolean
-  allRequiredChecklistCompleted: boolean
-  overallApprovalStatus: SubmissionApprovalStatus
 }
 
 const dateInputPattern = /^\d{4}-\d{2}-\d{2}$/
@@ -183,107 +178,6 @@ function getDefaultSubmissionRecord(
   }
 }
 
-function getApprovalDefinition(id: SubmissionApprovalId) {
-  return (
-    submissionApprovalDefinitions.find((definition) => definition.id === id) ??
-    submissionApprovalDefinitions[0]
-  )
-}
-
-function getChecklistDefinition(id: OpportunitySubmissionChecklistItem["id"]) {
-  return (
-    submissionChecklistDefinitions.find((definition) => definition.id === id) ??
-    submissionChecklistDefinitions[0]
-  )
-}
-
-function calculateSubmissionSummary(
-  submission: OpportunitySubmissionRecord
-): SubmissionSummary {
-  const approvedApprovals = submission.approvals.filter(
-    (approval) => approval.status === "Approved"
-  ).length
-  const requiredChecklistItems = submission.checklistItems.filter(
-    (item) => item.required
-  )
-  const completedRequiredChecklistItems = requiredChecklistItems.filter(
-    (item) => item.completed
-  ).length
-  const approvalCompletionPercentage = Math.round(
-    (approvedApprovals / submissionApprovalDefinitions.length) * 100
-  )
-  const checklistCompletionPercentage =
-    requiredChecklistItems.length === 0
-      ? 100
-      : Math.round(
-          (completedRequiredChecklistItems / requiredChecklistItems.length) *
-            100
-        )
-  const allRequiredApprovalsApproved =
-    approvedApprovals === submissionApprovalDefinitions.length
-  const allRequiredChecklistCompleted =
-    completedRequiredChecklistItems === requiredChecklistItems.length
-  const readiness =
-    submission.submission !== null
-      ? 100
-      : submission.readyMarkedAt
-        ? 90
-        : Math.round(
-            approvalCompletionPercentage * 0.45 +
-              checklistCompletionPercentage * 0.45
-          )
-
-  return {
-    approvedApprovals,
-    approvalCompletionPercentage,
-    completedRequiredChecklistItems,
-    requiredChecklistItems: requiredChecklistItems.length,
-    checklistCompletionPercentage,
-    readiness,
-    allRequiredApprovalsApproved,
-    allRequiredChecklistCompleted,
-    overallApprovalStatus: getOverallApprovalStatus(submission.approvals),
-  }
-}
-
-function getOverallApprovalStatus(
-  approvals: readonly OpportunitySubmissionApproval[]
-): SubmissionApprovalStatus {
-  if (approvals.some((approval) => approval.status === "Rejected")) {
-    return "Rejected"
-  }
-
-  if (approvals.every((approval) => approval.status === "Approved")) {
-    return "Approved"
-  }
-
-  return "Pending"
-}
-
-function getDirectorBlockers(
-  approvals: readonly OpportunitySubmissionApproval[]
-) {
-  return submissionApprovalDefinitions
-    .filter((definition) => definition.id !== "managing-director")
-    .filter((definition) => {
-      const approval = approvals.find((item) => item.id === definition.id)
-
-      return approval?.status !== "Approved"
-    })
-    .map((definition) => `${definition.label} must be approved first.`)
-}
-
-function getReadinessBlockers(submission: OpportunitySubmissionRecord) {
-  const approvalBlockers = submission.approvals
-    .filter((approval) => approval.status !== "Approved")
-    .map((approval) => `${getApprovalDefinition(approval.id).label} is ${approval.status}.`)
-  const checklistBlockers = submission.checklistItems
-    .filter((item) => item.required && !item.completed)
-    .map((item) => `${getChecklistDefinition(item.id).label} is incomplete.`)
-
-  return [...approvalBlockers, ...checklistBlockers]
-}
-
 function getApprovalDrafts(
   approvals: readonly OpportunitySubmissionApproval[]
 ) {
@@ -362,7 +256,7 @@ export function SubmissionClient({ opportunityId }: { opportunityId: string }) {
     saveSubmissionChecklistItem,
     markOpportunityReadyForSubmission,
     recordOpportunitySubmission,
-  } = useDemoOpportunityStore()
+  } = useOpportunities()
   const [toast, setToast] = useState<ToastState | null>(null)
   const [submissionDialogOpen, setSubmissionDialogOpen] = useState(false)
   const [readinessBlockers, setReadinessBlockers] = useState<string[] | null>(
@@ -899,9 +793,7 @@ function ChecklistSection({
   onItemChange,
 }: {
   items: readonly OpportunitySubmissionChecklistItem[]
-  onItemChange: (update: Parameters<
-    ReturnType<typeof useDemoOpportunityStore>["saveSubmissionChecklistItem"]
-  >[1]) => void
+  onItemChange: (update: OpportunitySubmissionChecklistItemUpdate) => void
 }) {
   return (
     <section className="min-w-0 rounded-lg border border-zinc-200 bg-white shadow-xs">

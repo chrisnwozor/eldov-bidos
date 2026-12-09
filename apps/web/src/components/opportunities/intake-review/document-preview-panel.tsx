@@ -11,7 +11,7 @@ import {
   PlusIcon,
 } from "lucide-react"
 
-import type { IntakeReviewDocument } from "@/lib/mock-data"
+import type { IntakeReviewDocument } from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -43,6 +43,7 @@ export function DocumentPreviewPanel({
 }) {
   const previewRef = useRef<HTMLDivElement | null>(null)
   const [zoom, setZoom] = useState(100)
+  const hasPreview = documentMeta.previewPath.trim().length > 0
 
   function zoomIn() {
     setZoom((currentZoom) => Math.min(currentZoom + 15, 175))
@@ -77,25 +78,42 @@ export function DocumentPreviewPanel({
               Document Preview
             </CardTitle>
             <CardDescription className="mt-1 text-sm text-zinc-500">
-              Bundled Rivers State tender demo document
+              Attached tender document
             </CardDescription>
           </div>
-          <span className="shrink-0 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-medium tabular-nums text-zinc-600">
-            Page 1 of {documentMeta.pageCount}
-          </span>
+          {hasPreview && documentMeta.pageCount > 0 ? (
+            <span className="shrink-0 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs font-medium tabular-nums text-zinc-600">
+              Page 1 of {documentMeta.pageCount}
+            </span>
+          ) : null}
         </div>
       </CardHeader>
       <CardContent className="min-w-0 space-y-3 px-4 pb-4">
         <dl className="grid min-w-0 gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs sm:grid-cols-2">
-          <PreviewMeta label="Filename" value={documentMeta.fileName} />
-          <PreviewMeta label="File type" value={documentMeta.fileType} />
-          <PreviewMeta label="Upload source" value={documentMeta.uploadSource} />
+          <PreviewMeta
+            label="Filename"
+            value={documentMeta.fileName || "Not attached"}
+          />
+          <PreviewMeta
+            label="File type"
+            value={documentMeta.fileType || "Not available"}
+          />
+          <PreviewMeta
+            label="Upload source"
+            value={documentMeta.uploadSource || "Not available"}
+          />
           <PreviewMeta
             label="Uploaded date"
-            value={formatUploadDate(documentMeta.uploadedDate)}
+            value={
+              documentMeta.uploadedDate
+                ? formatUploadDate(documentMeta.uploadedDate)
+                : "Not available"
+            }
           />
         </dl>
 
+        {hasPreview ? (
+          <>
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2 py-2">
           <div className="flex min-w-0 items-center gap-1">
             <DocumentToolButton label="Zoom out" onClick={zoomOut}>
@@ -132,7 +150,7 @@ export function DocumentPreviewPanel({
               src={documentMeta.previewPath}
               width={1124}
               height={1600}
-              alt="Rivers State Ministry of Works invitation to prequalification, technical and commercial tenders"
+              alt={`Preview of ${documentMeta.fileName || "the tender document"}`}
               priority
               className="mx-auto h-auto max-w-none rounded-sm border border-zinc-300 bg-white shadow-sm"
               style={{ width: `${zoom}%` }}
@@ -143,6 +161,22 @@ export function DocumentPreviewPanel({
             Page 1 of {documentMeta.pageCount}
           </p>
         </div>
+          </>
+        ) : (
+          <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-6 text-center">
+            <FileImageIcon
+              aria-hidden="true"
+              className="size-7 text-zinc-400"
+            />
+            <p className="text-sm font-medium text-zinc-700">
+              No document preview available
+            </p>
+            <p className="max-w-xs text-xs leading-5 text-zinc-500">
+              This opportunity has no attached tender document. Upload one from
+              the Opportunities page to review it here.
+            </p>
+          </div>
+        )}
       </CardContent>
     </Card>
   )

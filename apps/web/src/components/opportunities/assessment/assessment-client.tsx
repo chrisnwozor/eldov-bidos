@@ -26,8 +26,6 @@ import {
 } from "react-hook-form"
 import { z } from "zod"
 
-import type { OpportunityOwner } from "@/lib/mock-data"
-import { opportunityOwners } from "@/lib/mock-data"
 import {
   assessmentCategories,
   assessmentCategoryIds,
@@ -36,9 +34,15 @@ import {
   bidTaskDepartments,
   bidTaskPriorities,
   bidTaskStatuses,
+  calculateAssessmentScore,
+  calculateCategoryScore,
+  getAssessmentRecommendation,
+  getTaskCompletionPercentage,
   managementDecisionOutcomes,
-  useDemoOpportunityStore,
+  opportunityOwners,
+  useOpportunities,
   type AssessmentItemStatus,
+  type AssessmentRecommendationTone,
   type AssessmentRiskLevel,
   type BidTaskDepartment,
   type BidTaskPriority,
@@ -47,7 +51,8 @@ import {
   type OpportunityAssessmentItem,
   type OpportunityAssessmentRecord,
   type OpportunityAssessmentTask,
-} from "@/lib/demo-opportunity-store"
+  type OpportunityOwner,
+} from "@/lib/data"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -97,12 +102,6 @@ type TaskFilters = {
   owner: OpportunityOwner | "all"
   priority: BidTaskPriority | "all"
   status: BidTaskStatus | "all"
-}
-
-type Recommendation = {
-  label: "Recommended to Bid" | "Management Review Required" | "Not Recommended"
-  tone: "success" | "warning" | "danger"
-  helper: string
 }
 
 const dateInputPattern = /^\d{4}-\d{2}-\d{2}$/
@@ -356,52 +355,7 @@ function getTaskFormValues(task: OpportunityAssessmentTask | null): TaskFormValu
   }
 }
 
-function calculateCategoryScore(score: number) {
-  return Math.round((Math.min(5, Math.max(0, score)) / 5) * 100)
-}
-
-function calculateAssessmentScore(items: readonly OpportunityAssessmentItem[]) {
-  const totalWeight = assessmentCategories.reduce(
-    (total, category) => total + category.weight,
-    0
-  )
-  const scoreByCategoryId = new Map(
-    items.map((item) => [item.categoryId, Number(item.score) || 0])
-  )
-  const weightedScore = assessmentCategories.reduce((total, category) => {
-    const score = scoreByCategoryId.get(category.id) ?? 0
-
-    return total + (Math.min(5, Math.max(0, score)) / 5) * category.weight
-  }, 0)
-
-  return Math.round((weightedScore / totalWeight) * 100)
-}
-
-function getRecommendation(score: number): Recommendation {
-  if (score >= 75) {
-    return {
-      label: "Recommended to Bid",
-      tone: "success",
-      helper: "Assessment indicates the opportunity is commercially and operationally viable.",
-    }
-  }
-
-  if (score >= 50) {
-    return {
-      label: "Management Review Required",
-      tone: "warning",
-      helper: "Management should review blockers, risk appetite and resource trade-offs.",
-    }
-  }
-
-  return {
-    label: "Not Recommended",
-    tone: "danger",
-    helper: "Current evidence suggests the opportunity should not proceed without material changes.",
-  }
-}
-
-function getRecommendationStyles(tone: Recommendation["tone"]) {
+function getRecommendationStyles(tone: AssessmentRecommendationTone) {
   if (tone === "success") {
     return "border-emerald-200 bg-emerald-50 text-emerald-800"
   }
@@ -411,16 +365,6 @@ function getRecommendationStyles(tone: Recommendation["tone"]) {
   }
 
   return "border-red-200 bg-red-50 text-red-800"
-}
-
-function getTaskCompletionPercentage(tasks: readonly OpportunityAssessmentTask[]) {
-  if (tasks.length === 0) {
-    return 0
-  }
-
-  const completed = tasks.filter((task) => task.status === "Completed").length
-
-  return Math.round((completed / tasks.length) * 100)
 }
 
 function isTaskOverdue(task: OpportunityAssessmentTask, today: Date) {
@@ -457,7 +401,7 @@ export function AssessmentClient({ opportunityId }: { opportunityId: string }) {
     saveAssessmentDecision,
     upsertAssessmentTask,
     deleteAssessmentTask,
-  } = useDemoOpportunityStore()
+  } = useOpportunities()
   const [taskFilters, setTaskFilters] = useState<TaskFilters>({
     owner: "all",
     priority: "all",
@@ -510,7 +454,7 @@ export function AssessmentClient({ opportunityId }: { opportunityId: string }) {
     () => calculateAssessmentScore(watchedItems),
     [watchedItems]
   )
-  const recommendation = getRecommendation(overallScore)
+  const recommendation = getAssessmentRecommendation(overallScore)
   const taskCompletionPercentage = getTaskCompletionPercentage(assessment.tasks)
   const overdueTaskCount = assessment.tasks.filter((task) =>
     isTaskOverdue(task, today)
@@ -596,7 +540,7 @@ export function AssessmentClient({ opportunityId }: { opportunityId: string }) {
   }
 
   function handleSaveAssessment(values: AssessmentFormValues) {
-    saveAssessmentItems(opportunityId, values.items)
+    void saveAssessmentItems(opportunityId, values.items)
     appliedItemsSignatureRef.current = getAssessmentItemsSignature(values.items)
     showToast({
       tone: "success",
@@ -609,7 +553,7 @@ export function AssessmentClient({ opportunityId }: { opportunityId: string }) {
       return
     }
 
-    saveAssessmentDecision(opportunityId, {
+    void saveAssessmentDecision(opportunityId, {
       status: values.status,
       reason: values.reason,
       decisionMaker: values.decisionMaker,
@@ -635,7 +579,7 @@ export function AssessmentClient({ opportunityId }: { opportunityId: string }) {
   }
 
   function handleSaveTask(values: TaskFormValues) {
-    upsertAssessmentTask(opportunityId, {
+    void upsertAssessmentTask(opportunityId, {
       id: editingTask?.id,
       ...values,
     })
@@ -649,7 +593,7 @@ export function AssessmentClient({ opportunityId }: { opportunityId: string }) {
     task: OpportunityAssessmentTask,
     update: Partial<Pick<OpportunityAssessmentTask, "owner" | "status">>
   ) {
-    upsertAssessmentTask(opportunityId, {
+    void upsertAssessmentTask(opportunityId, {
       id: task.id,
       title: task.title,
       description: task.description,
@@ -663,7 +607,7 @@ export function AssessmentClient({ opportunityId }: { opportunityId: string }) {
   }
 
   function handleDeleteTask(taskId: string) {
-    deleteAssessmentTask(opportunityId, taskId)
+    void deleteAssessmentTask(opportunityId, taskId)
     showToast({ tone: "success", message: "Task deleted locally." })
   }
 

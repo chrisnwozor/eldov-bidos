@@ -1,1 +1,21 @@
 node_modules
+
+# Next.js build output
+.next/
+.next-dev/
+next-env.d.ts
+
+# Verification artifacts (screenshots, browser profiles, logs)
+.verification/
+
+# Logs
+*.log
+
+# Environment files (commit only the example file)
+.env*
+!.env.example
+
+# Test and tool output
+coverage/
+test-results/
+playwright-report/

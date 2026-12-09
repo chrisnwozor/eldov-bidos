@@ -8,11 +8,11 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
-import type { ComplianceDocumentRecord } from "@/lib/demo-compliance-store"
+import type { ComplianceDocumentRecord } from "@/lib/data"
 import {
   getComplianceDocumentStatus,
   getComplianceStatusHelper,
-} from "@/lib/demo-compliance-store"
+} from "@/lib/data"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"

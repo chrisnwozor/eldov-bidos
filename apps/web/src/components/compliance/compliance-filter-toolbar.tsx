@@ -5,11 +5,11 @@ import { SearchIcon, XIcon } from "lucide-react"
 import type {
   ComplianceDocumentCategory,
   ComplianceDocumentStatus,
-} from "@/lib/demo-compliance-store"
+} from "@/lib/data"
 import {
   complianceDocumentCategories,
   complianceDocumentStatuses,
-} from "@/lib/demo-compliance-store"
+} from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"

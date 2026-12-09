@@ -1,4 +1,4 @@
-import type { DashboardMetric, MetricTone } from "@/lib/mock-data"
+import type { DashboardMetric, MetricTone } from "@/lib/data"
 import { cn } from "@/lib/utils"
 import {
   Card,

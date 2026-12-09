@@ -7,13 +7,13 @@ import type {
   OpportunityOwner,
   OpportunityStage,
   ProcurementCategory,
-} from "@/lib/mock-data"
+} from "@/lib/data"
 import {
   deadlineStatuses,
   opportunityOwners,
   opportunityStages,
   procurementCategories,
-} from "@/lib/mock-data"
+} from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"

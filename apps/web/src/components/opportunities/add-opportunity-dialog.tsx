@@ -11,13 +11,13 @@ import type {
   OpportunityOwner,
   ProcurementCategory,
   TenderSource,
-} from "@/lib/mock-data"
+} from "@/lib/data"
 import {
   currencyCodes,
   opportunityOwners,
   procurementCategories,
   tenderSources,
-} from "@/lib/mock-data"
+} from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,

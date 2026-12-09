@@ -3,7 +3,7 @@ import type {
   DeadlineStatus,
   Opportunity,
   OpportunityStage,
-} from "@/lib/mock-data"
+} from "@/lib/data"
 
 export const dateFormatter = new Intl.DateTimeFormat("en-NG", {
   day: "2-digit",

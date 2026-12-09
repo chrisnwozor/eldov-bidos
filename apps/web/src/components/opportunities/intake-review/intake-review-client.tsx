@@ -23,12 +23,15 @@ import {
 } from "lucide-react"
 import { z } from "zod"
 
-import type { TenderIntakeReview } from "@/lib/mock-data"
-import { currencyCodes, procurementCategories, tenderSources } from "@/lib/mock-data"
 import {
-  useDemoOpportunityStore,
+  currencyCodes,
+  procurementCategories,
+  selectIntakeReview,
+  tenderSources,
+  useOpportunities,
+  type TenderIntakeReview,
   type TenderIntakeReviewDraftValues,
-} from "@/lib/demo-opportunity-store"
+} from "@/lib/data"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -36,6 +39,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { Skeleton } from "@/components/ui/skeleton"
 import { stageStyles } from "@/components/opportunities/opportunity-utils"
 import { OpportunityWorkflowNav } from "@/components/opportunities/opportunity-workflow-nav"
 import { DocumentPreviewPanel } from "@/components/opportunities/intake-review/document-preview-panel"
@@ -223,7 +227,7 @@ function calculateCompletion(values: CompletionValues) {
   return Math.round((completed / total) * 100)
 }
 
-export function IntakeReviewClient({
+function IntakeReviewForm({
   initialReview,
 }: {
   initialReview: TenderIntakeReview
@@ -233,7 +237,7 @@ export function IntakeReviewClient({
     isHydrated,
     saveIntakeReviewDraft,
     completeIntakeReview,
-  } = useDemoOpportunityStore()
+  } = useOpportunities()
   const activeReview =
     state.intakeReviews.find(
       (review) => review.opportunityId === initialReview.opportunityId
@@ -339,7 +343,7 @@ export function IntakeReviewClient({
     const draftValues: TenderIntakeReviewDraftValues = values
 
     // Temporary localStorage demo draft only. Backend persistence and AI extraction come later.
-    saveIntakeReviewDraft(
+    void saveIntakeReviewDraft(
       initialReview.opportunityId,
       draftValues,
       completionPercentage
@@ -369,7 +373,7 @@ export function IntakeReviewClient({
     const draftValues: TenderIntakeReviewDraftValues = values
 
     // Temporary localStorage demo transition only. Backend persistence and extraction audit trails come later.
-    completeIntakeReview(initialReview.opportunityId, draftValues)
+    await completeIntakeReview(initialReview.opportunityId, draftValues)
     setSavedDraft(values)
     setLastSavedAt(formatDateTime(new Date()))
     setCompletionMessage(
@@ -401,8 +405,7 @@ export function IntakeReviewClient({
             {pageTitle}
           </h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-600">
-            Manually confirm tender information from the attached Rivers State
-            Ministry of Works document before it enters assessment.
+            Manually confirm the tender information before it enters assessment.
           </p>
           <OpportunityWorkflowNav
             opportunityId={initialReview.opportunityId}
@@ -1014,6 +1017,55 @@ export function IntakeReviewClient({
       ) : null}
     </div>
   )
+}
+
+export function IntakeReviewClient({
+  opportunityId,
+}: {
+  opportunityId: string
+}) {
+  const { state, isHydrated } = useOpportunities()
+  const review = selectIntakeReview(state, opportunityId)
+
+  if (!isHydrated) {
+    return (
+      <div className="flex min-w-0 flex-col gap-4">
+        <Skeleton className="h-28 w-full rounded-lg" />
+        <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+          <Skeleton className="h-[32rem] rounded-lg" />
+          <Skeleton className="h-[32rem] rounded-lg" />
+        </div>
+      </div>
+    )
+  }
+
+  if (!review) {
+    return (
+      <section className="rounded-lg border border-zinc-200 bg-white p-6 shadow-xs">
+        <p className="text-xs font-semibold uppercase text-amber-700">
+          Tender intake review
+        </p>
+        <h1 className="mt-1 text-xl font-semibold text-zinc-950">
+          Opportunity not found
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">
+          This opportunity is not in the local demo store. It may have been
+          archived in this browser.
+        </p>
+        <Button
+          variant="outline"
+          nativeButton={false}
+          className="mt-4 rounded-lg bg-white"
+          render={<Link href="/opportunities" />}
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+          Return to Opportunities
+        </Button>
+      </section>
+    )
+  }
+
+  return <IntakeReviewForm initialReview={review} />
 }
 
 function ReviewMetric({

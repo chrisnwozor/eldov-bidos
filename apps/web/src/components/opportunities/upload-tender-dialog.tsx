@@ -10,8 +10,8 @@ import {
   XIcon,
 } from "lucide-react"
 
-import type { TenderSource } from "@/lib/mock-data"
-import { tenderSources } from "@/lib/mock-data"
+import type { TenderSource } from "@/lib/data"
+import { tenderSources } from "@/lib/data"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
