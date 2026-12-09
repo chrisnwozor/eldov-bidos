@@ -11,8 +11,8 @@ import {
   UploadIcon,
 } from "lucide-react"
 
-import type { Opportunity } from "@/lib/mock-data"
-import { useDemoOpportunityStore } from "@/lib/demo-opportunity-store"
+import type { Opportunity } from "@/lib/data"
+import { useOpportunities } from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import { AddOpportunityDialog } from "@/components/opportunities/add-opportunity-dialog"
 import type { AddOpportunityFormValues } from "@/components/opportunities/add-opportunity-dialog"
@@ -180,10 +180,10 @@ export function OpportunitiesClient() {
   const {
     state,
     isHydrated,
-    upsertOpportunity,
-    archiveOpportunity,
-    stageDemoTenderUpload,
-  } = useDemoOpportunityStore()
+    createOpportunity,
+    deleteOpportunity,
+    stageTenderUpload,
+  } = useOpportunities()
   const opportunities = state.opportunities
   const [filters, setFilters] = useState<OpportunityFilters>(() =>
     getDefaultOpportunityFilters()
@@ -246,7 +246,7 @@ export function OpportunitiesClient() {
       description: values.description.trim(),
     }
 
-    upsertOpportunity(newOpportunity)
+    void createOpportunity(newOpportunity)
     setLocalActionMessage(
       "Opportunity saved to the local demo store."
     )
@@ -264,12 +264,12 @@ export function OpportunitiesClient() {
       lastUpdated: getDateInputValue(today),
     }
 
-    upsertOpportunity(duplicate)
+    void createOpportunity(duplicate)
     setLocalActionMessage("Opportunity duplicated in the local demo store.")
   }
 
   function handleArchiveOpportunity(opportunityId: string) {
-    archiveOpportunity(opportunityId)
+    void deleteOpportunity(opportunityId)
     setLocalActionMessage("Opportunity archived locally for this session.")
   }
 
@@ -286,7 +286,7 @@ export function OpportunitiesClient() {
   }
 
   function handleTenderUploadComplete(upload: CompletedTenderUpload) {
-    stageDemoTenderUpload(upload)
+    void stageTenderUpload(upload)
     setLocalActionMessage(null)
     showSuccessToast("Tender uploaded and added to intake review")
   }

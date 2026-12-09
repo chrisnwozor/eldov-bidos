@@ -1,19 +1,17 @@
+import {
+  getComplianceDocumentStatus,
+  getDaysUntilExpiry,
+} from "@/lib/compliance-expiry"
 import type {
   ComplianceDocumentCategory,
   ComplianceDocumentRecord,
   ComplianceDocumentStatus,
   ComplianceDocumentType,
-} from "@/lib/demo-compliance-store"
-import {
-  getComplianceDocumentStatus,
-  getDaysUntilExpiry,
-} from "@/lib/demo-compliance-store"
-import type {
   ComplianceMatchStatus,
   ComplianceRequirementReviewOverride,
+  EligibilityRequirement,
   OpportunityComplianceReviewRecord,
-} from "@/lib/demo-opportunity-store"
-import type { EligibilityRequirement } from "@/lib/mock-data"
+} from "@/lib/data/domain"
 
 type MatchConfidence = "strong" | "uncertain"
 

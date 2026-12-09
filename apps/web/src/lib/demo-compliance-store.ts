@@ -1,19 +1,29 @@
-"use client"
+import type {
+  ComplianceDocumentReviewState,
+  ComplianceDocumentStatus,
+} from "@/lib/compliance-expiry"
+import {
+  complianceDocumentStatuses,
+  getComplianceStatusHelper,
+  getComplianceDocumentStatus,
+  getDaysUntilExpiry,
+  parseDateInputValue,
+} from "@/lib/compliance-expiry"
 
-import { useEffect, useSyncExternalStore } from "react"
+export {
+  complianceDocumentStatuses,
+  getComplianceStatusHelper,
+  getComplianceDocumentStatus,
+  getDaysUntilExpiry,
+  parseDateInputValue,
+}
+export type {
+  ComplianceDocumentReviewState,
+  ComplianceDocumentStatus,
+}
 
-const demoComplianceStoreKey = "eldov-bidos-demo-compliance-store-v1"
-
-export const complianceDocumentStatuses = [
-  "Valid",
-  "Expiring Soon",
-  "Expired",
-  "Missing",
-  "Under Review",
-] as const
-
-export type ComplianceDocumentStatus =
-  (typeof complianceDocumentStatuses)[number]
+export const demoComplianceStoreKey =
+  "eldov-bidos-demo-compliance-store-v1"
 
 export const complianceDocumentCategories = [
   "Corporate Registration",
@@ -49,8 +59,6 @@ export const complianceDocumentTypes = [
 export type ComplianceDocumentType = (typeof complianceDocumentTypes)[number]
 
 export type ComplianceDocumentFileType = "PDF" | "PNG" | "JPEG"
-
-export type ComplianceDocumentReviewState = "Under Review" | null
 
 export type ComplianceDocumentRecord = {
   id: string
@@ -165,6 +173,7 @@ export const complianceDocumentTypeMetadata: Record<
 const listeners = new Set<StoreListener>()
 let currentState = createDefaultDemoComplianceState()
 let hydrated = false
+let initialized = false
 let currentError: string | null = null
 
 export function getDateInputValue(date: Date) {
@@ -203,84 +212,6 @@ export function getAcceptedComplianceFileType(
   }
 
   return null
-}
-
-export function parseDateInputValue(value: string) {
-  return new Date(`${value}T00:00:00`)
-}
-
-function getStartOfDay(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
-}
-
-export function getDaysUntilExpiry(expiryDate: string, today = getToday()) {
-  const expiry = parseDateInputValue(expiryDate)
-  const current = getStartOfDay(today)
-  const millisecondsPerDay = 24 * 60 * 60 * 1000
-
-  return Math.ceil((expiry.getTime() - current.getTime()) / millisecondsPerDay)
-}
-
-export function getComplianceDocumentStatus(
-  document: ComplianceDocumentRecord,
-  today = getToday()
-): ComplianceDocumentStatus {
-  if (!document.fileName) {
-    return "Missing"
-  }
-
-  if (document.reviewState === "Under Review") {
-    return "Under Review"
-  }
-
-  if (!document.expiryDate) {
-    return "Valid"
-  }
-
-  const daysUntilExpiry = getDaysUntilExpiry(document.expiryDate, today)
-
-  if (daysUntilExpiry < 0) {
-    return "Expired"
-  }
-
-  if (daysUntilExpiry <= 30) {
-    return "Expiring Soon"
-  }
-
-  return "Valid"
-}
-
-export function getComplianceStatusHelper(
-  document: ComplianceDocumentRecord,
-  today = getToday()
-) {
-  const status = getComplianceDocumentStatus(document, today)
-
-  if (status === "Missing") {
-    return "No file uploaded"
-  }
-
-  if (status === "Under Review") {
-    return "Awaiting internal review"
-  }
-
-  if (!document.expiryDate) {
-    return "No expiry date"
-  }
-
-  const daysUntilExpiry = getDaysUntilExpiry(document.expiryDate, today)
-  const absoluteDays = Math.abs(daysUntilExpiry)
-  const dayLabel = absoluteDays === 1 ? "day" : "days"
-
-  if (daysUntilExpiry < 0) {
-    return `${absoluteDays} ${dayLabel} overdue`
-  }
-
-  if (daysUntilExpiry === 0) {
-    return "Expires today"
-  }
-
-  return `${daysUntilExpiry} ${dayLabel} remaining`
 }
 
 function createDocumentId(documentType: ComplianceDocumentType) {
@@ -322,7 +253,7 @@ function createMissingDocumentRecord(
   })
 }
 
-function createDefaultDemoComplianceState(): DemoComplianceStoreState {
+export function createDefaultDemoComplianceState(): DemoComplianceStoreState {
   return {
     version: 1,
     documents: [
@@ -585,7 +516,7 @@ function isComplianceDocumentRecord(
   )
 }
 
-function parseStoredState(value: string): DemoComplianceStoreState | null {
+export function parseStoredComplianceState(value: string): DemoComplianceStoreState | null {
   try {
     const parsed: unknown = JSON.parse(value)
 
@@ -672,7 +603,7 @@ function hydrateFromLocalStorage() {
   }
 
   const storedValue = window.localStorage.getItem(demoComplianceStoreKey)
-  const storedState = storedValue ? parseStoredState(storedValue) : null
+  const storedState = storedValue ? parseStoredComplianceState(storedValue) : null
   const hydrationError =
     storedValue && !storedState
       ? "Stored compliance documents could not be read, so defaults were restored."
@@ -808,58 +739,49 @@ function deleteComplianceDocument(documentId: string) {
   }))
 }
 
-export function useDemoComplianceStore() {
-  const state = useSyncExternalStore(
-    subscribe,
-    getSnapshot,
-    getServerSnapshot
-  )
-  const isHydrated = useSyncExternalStore(
-    subscribe,
-    getHydratedSnapshot,
-    getHydratedServerSnapshot
-  )
-  const storageError = useSyncExternalStore(
-    subscribe,
-    getErrorSnapshot,
-    getErrorServerSnapshot
-  )
-
-  useEffect(() => {
-    hydrateFromLocalStorage()
-
-    function handleStorage(event: StorageEvent) {
-      if (event.key !== demoComplianceStoreKey || event.newValue === null) {
-        return
-      }
-
-      const storedState = parseStoredState(event.newValue)
-
-      if (!storedState) {
-        currentError =
-          "Stored compliance documents could not be read in another tab."
-        notifyListeners()
-        return
-      }
-
-      currentState = storedState
-      hydrated = true
-      currentError = null
-      notifyListeners()
-    }
-
-    window.addEventListener("storage", handleStorage)
-
-    return () => {
-      window.removeEventListener("storage", handleStorage)
-    }
-  }, [])
-
-  return {
-    state,
-    isHydrated,
-    storageError,
-    saveComplianceDocument,
-    deleteComplianceDocument,
+function initialize() {
+  if (initialized || typeof window === "undefined") {
+    return
   }
+
+  initialized = true
+  hydrateFromLocalStorage()
+  window.addEventListener("storage", handleStorageEvent)
+}
+
+function handleStorageEvent(event: StorageEvent) {
+  if (event.key !== demoComplianceStoreKey || event.newValue === null) {
+    return
+  }
+
+  const storedState = parseStoredComplianceState(event.newValue)
+
+  if (!storedState) {
+    currentError =
+      "Stored compliance documents could not be read in another tab."
+    notifyListeners()
+    return
+  }
+
+  currentState = storedState
+  hydrated = true
+  currentError = null
+  notifyListeners()
+}
+
+/**
+ * Plain store API for the localStorage repository. UI code must use the data
+ * repository hooks instead of this object.
+ */
+export const demoComplianceStore = {
+  initialize,
+  subscribe,
+  getSnapshot,
+  getServerSnapshot,
+  getIsHydrated: getHydratedSnapshot,
+  getIsHydratedServer: getHydratedServerSnapshot,
+  getStorageError: getErrorSnapshot,
+  getStorageErrorServer: getErrorServerSnapshot,
+  saveComplianceDocument,
+  deleteComplianceDocument,
 }

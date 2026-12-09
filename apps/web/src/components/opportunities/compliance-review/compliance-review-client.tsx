@@ -19,18 +19,16 @@ import {
 } from "lucide-react"
 import { z } from "zod"
 
-import type {
-  ComplianceDocumentRecord,
-  ComplianceDocumentStatus,
-} from "@/lib/demo-compliance-store"
 import {
   getComplianceDocumentStatus,
   getComplianceStatusHelper,
   getToday,
-  useDemoComplianceStore,
-} from "@/lib/demo-compliance-store"
-import type { ComplianceMatchStatus } from "@/lib/demo-opportunity-store"
-import { useDemoOpportunityStore } from "@/lib/demo-opportunity-store"
+  useComplianceDocuments,
+  useOpportunities,
+  type ComplianceDocumentRecord,
+  type ComplianceDocumentStatus,
+  type ComplianceMatchStatus,
+} from "@/lib/data"
 import {
   buildComplianceRequirementRows,
   calculateComplianceReviewSummary,
@@ -138,12 +136,12 @@ export function ComplianceReviewClient({
     isHydrated: opportunitiesHydrated,
     saveComplianceRequirementReview,
     completeComplianceReview,
-  } = useDemoOpportunityStore()
+  } = useOpportunities()
   const {
     state: complianceState,
     isHydrated: complianceHydrated,
     deleteComplianceDocument,
-  } = useDemoComplianceStore()
+  } = useComplianceDocuments()
   const [expandedRequirementId, setExpandedRequirementId] = useState<
     string | null
   >(null)
@@ -611,7 +609,7 @@ export function ComplianceReviewClient({
           })
         }
         onDelete={(document) => {
-          deleteComplianceDocument(document.id)
+          void deleteComplianceDocument(document.id)
           setDrawerOpen(false)
           showToast({
             tone: "success",

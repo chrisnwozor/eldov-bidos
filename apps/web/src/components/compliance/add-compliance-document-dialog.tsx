@@ -10,13 +10,13 @@ import type {
   ComplianceDocumentInput,
   ComplianceDocumentRecord,
   ComplianceDocumentType,
-} from "@/lib/demo-compliance-store"
+} from "@/lib/data"
 import {
   complianceDocumentCategories,
   complianceDocumentTypes,
   getAcceptedComplianceFileType,
   getComplianceDocumentTypeMetadata,
-} from "@/lib/demo-compliance-store"
+} from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,

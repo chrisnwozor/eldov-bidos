@@ -17,7 +17,7 @@ import {
   ShieldCheckIcon,
 } from "lucide-react"
 
-import type { Opportunity } from "@/lib/mock-data"
+import type { Opportunity } from "@/lib/data"
 import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"

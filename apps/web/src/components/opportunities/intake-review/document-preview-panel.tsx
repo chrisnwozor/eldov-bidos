@@ -11,7 +11,7 @@ import {
   PlusIcon,
 } from "lucide-react"
 
-import type { IntakeReviewDocument } from "@/lib/mock-data"
+import type { IntakeReviewDocument } from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import {
   Card,

@@ -15,13 +15,13 @@ import type {
   ComplianceDocumentInput,
   ComplianceDocumentRecord,
   ComplianceDocumentStatus,
-} from "@/lib/demo-compliance-store"
+} from "@/lib/data"
 import {
   getComplianceDocumentStatus,
   getDaysUntilExpiry,
   getToday,
-  useDemoComplianceStore,
-} from "@/lib/demo-compliance-store"
+  useComplianceDocuments,
+} from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import { AddComplianceDocumentDialog } from "@/components/compliance/add-compliance-document-dialog"
 import type { ComplianceDocumentDialogMode } from "@/components/compliance/add-compliance-document-dialog"
@@ -200,8 +200,13 @@ function sortComplianceDocuments(
 export function ComplianceClient() {
   const today = useMemo(() => getToday(), [])
   const toastTimeoutRef = useRef<number | null>(null)
-  const { state, isHydrated, storageError, saveComplianceDocument, deleteComplianceDocument } =
-    useDemoComplianceStore()
+  const {
+    state,
+    isHydrated,
+    storageError,
+    saveComplianceDocument,
+    deleteComplianceDocument,
+  } = useComplianceDocuments()
   const documents = state.documents
   const [filters, setFilters] = useState<ComplianceFilters>(() =>
     getDefaultComplianceFilters()
@@ -284,15 +289,15 @@ export function ComplianceClient() {
     })
   }
 
-  function handleSaveDocument(values: ComplianceDocumentInput) {
-    const result = saveComplianceDocument(values)
+  async function handleSaveDocument(values: ComplianceDocumentInput) {
+    const result = await saveComplianceDocument(values)
 
     setSelectedDocumentId(result.document.id)
     showSuccessToast(`${result.document.documentName} saved to the vault`)
   }
 
-  function handleDeleteDocument(document: ComplianceDocumentRecord) {
-    deleteComplianceDocument(document.id)
+  async function handleDeleteDocument(document: ComplianceDocumentRecord) {
+    await deleteComplianceDocument(document.id)
     setIsDrawerOpen(false)
     setSelectedDocumentId(null)
     showSuccessToast(`${document.documentName} marked as missing`)
