@@ -94,5 +94,42 @@ resource "azurerm_container_app" "web" {
     }
   }
 
+  lifecycle {
+    ignore_changes = [template[0].container[0].image]
+  }
+
   depends_on = [azurerm_role_assignment.app_acr_pull]
+}
+
+data "azurerm_client_config" "current" {}
+
+# Identity that GitHub Actions logs in as
+resource "azurerm_user_assigned_identity" "github_deploy" {
+  name                = "id-${local.name_suffix}-github"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  tags                = local.tags
+}
+
+# Trust GitHub tokens, but only from the main branch of this repo
+resource "azurerm_federated_identity_credential" "github_main" {
+  name                      = "github-main"
+  user_assigned_identity_id = azurerm_user_assigned_identity.github_deploy.id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = "https://token.actions.githubusercontent.com"
+  subject                   = "repo:${var.github_repository}:ref:refs/heads/main"
+}
+
+# Allow it to push images to the registry
+resource "azurerm_role_assignment" "github_acr_push" {
+  scope                = azurerm_container_registry.main.id
+  role_definition_name = "AcrPush"
+  principal_id         = azurerm_user_assigned_identity.github_deploy.principal_id
+}
+
+# Allow it to update only this container app
+resource "azurerm_role_assignment" "github_app_contributor" {
+  scope                = azurerm_container_app.web.id
+  role_definition_name = "Contributor"
+  principal_id         = azurerm_user_assigned_identity.github_deploy.principal_id
 }

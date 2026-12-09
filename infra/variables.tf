@@ -40,3 +40,9 @@ variable "app_image_tag" {
   type        = string
   default     = "v1"
 }
+
+variable "github_repository" {
+  description = "GitHub repo allowed to deploy, as owner/name"
+  type        = string
+  default     = "chrisnwozor/eldov-bidos"
+}
