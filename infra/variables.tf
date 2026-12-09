@@ -24,3 +24,13 @@ variable "environment" {
   default     = "dev"
 
 }
+
+variable "unique_suffix" {
+  description = "Short lowercase suffix to make global names unique"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z0-9]{3,6}$", var.unique_suffix))
+    error_message = "Use 3-6 lowercase letters or numbers."
+  }
+}
