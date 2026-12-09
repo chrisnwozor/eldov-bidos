@@ -13,3 +13,15 @@ output "container_app_environment_name" {
 output "app_url" {
   value = "https://${azurerm_container_app.web.ingress[0].fqdn}"
 }
+
+output "github_deploy_client_id" {
+  value = azurerm_user_assigned_identity.github_deploy.client_id
+}
+
+output "azure_tenant_id" {
+  value = data.azurerm_client_config.current.tenant_id
+}
+
+output "azure_subscription_id" {
+  value = data.azurerm_client_config.current.subscription_id
+}
