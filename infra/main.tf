@@ -15,3 +15,29 @@ resource "azurerm_resource_group" "main" {
   tags     = local.tags
 
 }
+
+resource "azurerm_log_analytics_workspace" "main" {
+  name                = "log-${local.name_suffix}"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
+  tags                = local.tags
+}
+
+resource "azurerm_container_registry" "main" {
+  name                = "acr${var.project}${var.environment}${var.unique_suffix}"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  sku                 = "Basic"
+  admin_enabled       = false
+  tags                = local.tags
+}
+
+resource "azurerm_container_app_environment" "main" {
+  name                       = "cae-${local.name_suffix}"
+  location                   = azurerm_resource_group.main.location
+  resource_group_name        = azurerm_resource_group.main.name
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
+  tags                       = local.tags
+}
