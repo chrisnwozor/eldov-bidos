@@ -2,6 +2,11 @@
 
 This roadmap protects the current prototype while moving toward a production-grade Nigerian government bid-management platform.
 
+> **Planning note:** every production architecture item in this roadmap is
+> **PLANNED, NOT BUILT**. No containers, Azure resources, Terraform code or
+> GitHub Actions workflows exist in this repository. The target platform is
+> Microsoft Azure, not AWS.
+
 ## Milestone 1: Prototype Stabilization And Automated Tests
 
 Business outcome:
@@ -16,12 +21,13 @@ Dependencies:
 - Existing Next.js app, demo stores, Zod schemas, and shadcn/ui components.
 
 Acceptance criteria:
-- `npm run lint` and `npm run build` pass.
+- `npm run lint`, `npm run build` and `npm test` pass.
 - Tests cover happy paths and blocker paths for intake, compliance review, assessment, approval, checklist, and submission readiness.
+- Dashboard and detail pages read the same hydrated demo store as the Opportunities page.
 - Dashboard/detail state limitations are either fixed or clearly documented in UI/documentation.
 
 Excluded scope:
-- Production authentication, APIs, database, S3, OCR, AI extraction, and cloud deployment.
+- Production authentication, APIs, database, private Azure Blob storage, OCR, AI extraction, and cloud deployment.
 
 Key risks:
 - Tests may expose hidden coupling between static mock data and hydrated localStorage state.
@@ -33,12 +39,12 @@ Move bid data from browser-only persistence to shared durable storage.
 
 Scope:
 - Design a PostgreSQL schema for organizations, users, opportunities, intake reviews, requirements, compliance documents, compliance reviews, assessments, tasks, approvals, checklists, submissions, and audit events.
-- Build modular TypeScript Lambda/API domain modules and repositories.
+- Build modular TypeScript API domain modules and repositories on Azure Container Apps.
 - Replace localStorage stores behind API-compatible boundaries.
 
 Dependencies:
 - Stabilized prototype workflows and accepted domain model.
-- AWS account/environment plan.
+- Azure subscription and environment plan.
 
 Acceptance criteria:
 - Core opportunity, intake, compliance, assessment, task, approval, checklist, and submission data can be created, updated, and read through typed APIs.
@@ -47,18 +53,18 @@ Acceptance criteria:
 - Migration and seed commands are documented.
 
 Excluded scope:
-- Full Cognito role enforcement, S3 document bytes, OCR/AI extraction, and notifications.
+- Full Entra External ID role enforcement, Blob document bytes, OCR/AI extraction, and notifications.
 
 Key risks:
 - Data model churn if production roles and approval rules are not settled first.
 
-## Milestone 3: Cognito Authentication And Role-Based Permissions
+## Milestone 3: Microsoft Entra External ID Authentication And Role-Based Permissions
 
 Business outcome:
 Protect procurement data and enforce role-aware workflows.
 
 Scope:
-- Add Cognito authentication.
+- Add Microsoft Entra External ID authentication.
 - Define role mappings for bid manager, compliance officer, technical reviewer, commercial reviewer, executive approver, administrator, and read-only viewer.
 - Enforce server-side authorization for every API.
 
@@ -77,17 +83,17 @@ Excluded scope:
 Key risks:
 - Retrofitting authorization late can reveal missing organization ownership fields.
 
-## Milestone 4: Private S3 Document Storage
+## Milestone 4: Private Azure Blob Storage
 
 Business outcome:
 Store tender and compliance evidence securely instead of metadata-only filenames.
 
 Scope:
-- Add private S3 buckets, object keys, pre-signed upload/download flows, metadata tables, file versioning, and document access checks.
+- Add private Azure Blob containers, object keys, time-limited SAS upload/download flows, metadata tables, file versioning, and document access checks.
 - Preserve tender, compliance, receipt, and photograph evidence separately.
 
 Dependencies:
-- Cognito identity, API authorization, and backend persistence.
+- Microsoft Entra External ID identity, API authorization, and backend persistence.
 
 Acceptance criteria:
 - Document files are never public.
@@ -101,19 +107,19 @@ Excluded scope:
 Key risks:
 - Poor object-key design can create future tenant isolation and retention problems.
 
-## Milestone 5: Textract OCR And Bedrock Structured Tender Extraction
+## Milestone 5: Azure AI Document Intelligence And Azure OpenAI Structured Tender Extraction
 
 Business outcome:
 Reduce manual tender intake effort while preserving human review.
 
 Scope:
 - Process uploaded tender documents asynchronously.
-- Use Textract for OCR and Bedrock for structured tender extraction.
+- Use Azure AI Document Intelligence for OCR and Azure OpenAI for structured tender extraction.
 - Populate draft intake fields, lots, dates, fees, packaging instructions, and eligibility requirements.
 - Add human-review confirmation before extracted values become trusted workflow data.
 
 Dependencies:
-- Private S3 document storage, SQS worker flow, backend state model, and audit logging foundation.
+- Private Azure Blob storage, Azure Functions processing flow, backend state model, and audit logging foundation.
 
 Acceptance criteria:
 - Uploaded documents produce an extraction job with status, source file, and confidence metadata.
@@ -134,9 +140,9 @@ Make deadlines, approvals, document expiry, and production operations observable
 
 Scope:
 - Add audit history for material business events.
-- Add notification rules for expiring documents, overdue tasks, approval blockers, submission deadlines, and failed processing jobs.
-- Add CloudWatch logs, metrics, dashboards, and alarms.
-- Add SES or approved notification provider integration.
+- Add notification rules for expiring documents, overdue tasks, approval blockers, submission deadlines, and failed processing jobs. The scheduled expiry check uses an Azure Functions timer trigger.
+- Add Application Insights / Log Analytics logs, metrics, dashboards, and alarms.
+- Add Azure Communication Services email integration, triggered by Azure Functions.
 
 Dependencies:
 - Backend APIs, authenticated users, and production event model.
@@ -158,7 +164,7 @@ Business outcome:
 Validate production workflow with Eldov staff and real procurement documents before launch.
 
 Scope:
-- Deploy staging infrastructure.
+- Deploy staging infrastructure with Terraform.
 - Import or manually create real tender records.
 - Run staff through intake, compliance matching, assessment, approvals, and submission recording.
 - Capture usability, policy, and data-quality findings.

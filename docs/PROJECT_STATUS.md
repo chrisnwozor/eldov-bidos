@@ -1,129 +1,255 @@
 # Eldov BidOS Project Status
 
-Last inspected: 2026-07-30
+Last inspected: 2026-12-09
 
 ## Product Purpose
 
-Eldov BidOS is a bid-operations workspace for Nigerian government procurement. The current app helps a bid team track tender opportunities, intake a local tender document, manage statutory compliance evidence, match tender eligibility requirements against the compliance vault, assess bid viability, coordinate preparation tasks, collect approvals, and record submission metadata.
+Eldov BidOS is a bid-operations workspace for Nigerian government procurement.
+The current app helps a bid team track tender opportunities, intake a tender
+document, manage statutory compliance evidence, match tender eligibility
+requirements against the compliance vault, assess bid viability, coordinate
+preparation tasks, collect approvals, and record submission metadata.
 
-The current application is an interactive prototype until authentication, backend APIs, shared database storage, and private cloud file storage are implemented.
+The application is still an interactive prototype. Authentication, backend APIs,
+shared database storage and private cloud file storage are not implemented.
 
 ## Current Branch And Repository Structure
 
-Current branch: `chore/agentic-engineering-team`
+Current branch: `milestone-1-stabilization`
 
-- `.agents/skills/eldov-ui-design/` - repository UI design guidance for Eldov BidOS.
-- `.verification/` - existing screenshot, browser profile, and verification artifacts.
 - `apps/web/` - the only active npm workspace app.
 - `apps/web/src/app/` - Next.js App Router pages.
-- `apps/web/src/components/` - layout, dashboard, opportunities, compliance, and shadcn/ui components.
-- `apps/web/src/lib/` - mock data, local demo stores, navigation, utilities, and compliance matching rules.
-- `apps/web/public/demo-documents/` - bundled Rivers State tender image used by the intake demo.
+- `apps/web/src/components/` - layout, dashboard, opportunities, compliance and
+  shadcn/ui-style components.
+- `apps/web/src/lib/` - demo stores, seed data, pure domain rules, navigation and
+  utilities.
+- `apps/web/src/lib/data/` - data-access contract, repository implementations,
+  selectors and React hooks. This is the UI's only data boundary.
+- `apps/web/src/lib/__tests__/` and component `__tests__/` folders - Vitest
+  suites.
+- `apps/web/public/demo-documents/` - bundled Rivers State tender image used by
+  the intake demo.
 - `packages/` - present but currently empty.
+- `docs/` - architecture, roadmap and status documentation.
 - `package.json` and `package-lock.json` - root npm workspace configuration.
+
+## Milestone 1 Outcome
+
+Milestone 1 (Prototype Stabilization) is complete for the prototype scope:
+
+- Repository hygiene: `.verification/`, `*.log`, `.next/` and `.env*` are
+  ignored. Previously tracked verification artifacts and dev-server logs were
+  removed from the Git index without deleting them from disk.
+- Data-access boundary: `src/lib/data/repository.ts` defines async contracts for
+  opportunities and compliance documents. The localStorage implementations are
+  selected in `src/lib/data/active-repository.ts`. Screens use
+  `useOpportunities` and `useComplianceDocuments`; they no longer import the
+  demo stores or `mock-data.ts`.
+- Environment configuration: public runtime values are read and validated with
+  Zod in `src/lib/env.ts` and documented in `apps/web/.env.example`. No secrets
+  are stored in code.
+- State consistency: the dashboard and opportunity detail page read the same
+  shared store as the Opportunities page. Manually added opportunities appear in
+  all three places.
+- Intake routing: manually added opportunities get an intake review generated
+  from their opportunity record. The store no longer falls back to the Rivers
+  State seed for a different opportunity.
+- Document expiry: the dashboard has a "Documents expiring" panel for expired
+  documents and the 7, 14 and 30 day windows. The rules live in the pure module
+  `src/lib/compliance-expiry.ts`.
+- Tests: Vitest + React Testing Library are configured. `npm test` runs 45 tests
+  covering hydration/validation, stage transitions, expiry status, compliance
+  matching, assessment scoring, approval blockers and submission readiness.
+- Documentation: architecture and roadmap now describe the planned Azure
+  platform, clearly marked PLANNED, NOT BUILT. The web README describes the
+  product, local setup, structure and prototype limits.
+
+No Dockerfile, container definition, GitHub Actions workflow, Terraform or cloud
+code was added. The project owner handles containerization, CI/CD and
+infrastructure separately.
 
 ## Completed Prototype Modules
 
 - Professional application shell and dashboard:
-  - `apps/web/src/components/layout/app-shell.tsx`, `app-sidebar.tsx`, and `app-header.tsx` provide the persistent enterprise shell, sidebar, header search, notifications button, user menu, and responsive layout.
-  - `apps/web/src/app/page.tsx` renders dashboard metrics, deadline attention, compliance attention, and a priority tender table from mock data.
+  - `apps/web/src/components/layout/` provides the persistent enterprise shell,
+    sidebar, header search, notifications button, user menu and responsive
+    layout.
+  - `apps/web/src/components/dashboard/dashboard-client.tsx` renders live
+    metrics, deadline attention, the active opportunity table and the document
+    expiry panel from the hydrated demo stores.
 - Opportunities management:
-  - `apps/web/src/components/opportunities/opportunities-client.tsx` provides summary metrics, filtering, deadline sorting, add opportunity, duplicate, archive, upload tender, loading skeletons, and success/local action messages.
-  - `apps/web/src/lib/demo-opportunity-store.ts` persists opportunity changes in browser `localStorage`.
+  - `apps/web/src/components/opportunities/opportunities-client.tsx` provides
+    summary metrics, filtering, deadline sorting, add opportunity, duplicate,
+    archive, upload tender, loading skeletons and local action messages.
+  - Writes go through `createOpportunity`, `deleteOpportunity` and
+    `stageTenderUpload` on the repository.
 - Local tender upload and intake review:
-  - `apps/web/src/components/opportunities/upload-tender-dialog.tsx` accepts PDF, PNG, JPG, and JPEG selections up to 25 MB and stages a demo tender.
-  - `apps/web/src/components/opportunities/intake-review/intake-review-client.tsx` provides a multi-section React Hook Form and Zod-validated intake review workflow with save-progress and mark-complete actions.
-- Shared localStorage opportunity persistence:
-  - `apps/web/src/lib/demo-opportunity-store.ts` centralizes opportunity, intake review, compliance review, assessment, task, approval, checklist, and submission state under `eldov-bidos-demo-opportunity-store-v1`.
-  - It uses `useSyncExternalStore`, hydration state, storage-event syncing, validation of stored JSON shape, normalization, and default-record creation.
+  - `upload-tender-dialog.tsx` accepts PDF, PNG, JPG and JPEG selections up to
+    25 MB and stages a demo tender.
+  - `intake-review/intake-review-client.tsx` provides a multi-section React Hook
+    Form and Zod-validated intake workflow with save-progress and
+    mark-complete actions.
+  - The intake-review route now works for any stored opportunity, including
+    manually added ones.
+- Opportunity detail:
+  - `opportunity-detail-client.tsx` shows the selected opportunity from the
+    shared store, including manually added records.
 - Compliance document vault:
-  - `apps/web/src/components/compliance/compliance-client.tsx` supports listing, filtering, adding, editing, replacing, deleting, detail drawer viewing, loading skeletons, storage error messages, and success toasts.
-  - `apps/web/src/lib/demo-compliance-store.ts` tracks document metadata and status calculations under `eldov-bidos-demo-compliance-store-v1`.
+  - `compliance-client.tsx` supports listing, filtering, adding, editing,
+    replacing, deleting, detail drawer viewing, loading skeletons, storage
+    error messages and success toasts.
+  - All document reads and writes use `useComplianceDocuments`.
 - Tender compliance matching:
-  - `apps/web/src/lib/compliance-review-matching.ts` maps tender requirements to compliance documents through deterministic text/category rules.
-  - `apps/web/src/components/opportunities/compliance-review/compliance-review-client.tsx` supports suggested matches, manual evidence selection, link/unlink, not-applicable reasons, notes, scoring, blockers, and mark-complete behavior.
+  - `src/lib/compliance-review-matching.ts` maps tender requirements to
+    compliance documents through deterministic text/category rules.
+  - `compliance-review-client.tsx` supports suggested matches, manual evidence
+    selection, link/unlink, not-applicable reasons, notes, scoring, blockers and
+    mark-complete behavior.
 - Bid assessment and task management:
-  - `apps/web/src/components/opportunities/assessment/assessment-client.tsx` supports weighted assessment scoring, recommendation labels, management decision recording, opportunity stage changes, task creation/editing/deletion, task filters, owner changes, status changes, and local persistence.
-- Approvals, submission checklist, and submission recording:
-  - `apps/web/src/components/opportunities/submission/submission-client.tsx` supports technical, compliance, commercial, and managing director approvals; final approval prerequisites; rejection-note validation; checklist owner/status/notes; readiness blockers; mark-ready; and final submission metadata recording.
+  - `assessment-client.tsx` supports weighted assessment scoring,
+    recommendation labels, management decision recording, opportunity stage
+    changes, task creation/editing/deletion, filters, owner changes and status
+    changes.
+  - Scoring and recommendation rules live in `src/lib/assessment-scoring.ts`.
+- Approvals, submission checklist and submission recording:
+  - `submission-client.tsx` supports technical, compliance, commercial and
+    managing director approvals; final approval prerequisites; rejection-note
+    validation; checklist owner/status/notes; readiness blockers; mark-ready; and
+    final submission metadata recording.
+  - Approval gates, checklist gates and readiness calculations live in
+    `src/lib/submission-readiness.ts`.
 
 ## Partially Completed Modules
 
-- Dashboard data is polished but static. It reads from `apps/web/src/lib/mock-data.ts` rather than the hydrated local opportunity store, so it does not reflect local opportunity changes.
-- The opportunity detail route at `apps/web/src/app/opportunities/[id]/page.tsx` is a placeholder record view backed by `activeOpportunities` mock data only. It does not load newly added local opportunities.
-- Intake review routing depends on `getTenderIntakeReviewByOpportunityId` from `mock-data.ts`, so only the bundled Rivers State intake review has a server route. Arbitrary manually added opportunities do not yet get a generated intake review route.
-- Compliance review, assessment, and submission pages can read the shared demo opportunity store after hydration, but they are still client-only workflows without server authorization or durable persistence.
-- The navigation routes for Tasks, Suppliers, Contracts, Reports, and Administration exist, but each renders `SectionPlaceholder` only.
-- The root dashboard Add Opportunity and Upload Tender buttons are visual actions only; the interactive versions are on the Opportunities page.
+- The dashboard and detail pages share the hydrated demo store, but all data is
+  still browser-local. A different browser or device shows different records.
+- The dashboard "Deadline Attention" list is derived from local opportunity
+  deadlines. It is not a production notification system.
+- Compliance review, assessment and submission pages are client-only workflows
+  without server authorization or durable persistence.
+- Tasks, Suppliers, Contracts, Reports and Administration routes render
+  `SectionPlaceholder` only.
+- The `NEXT_PUBLIC_DATA_SOURCE=api` option exists, but the HTTP repositories are
+  not implemented. Selecting `api` fails loudly instead of silently using local
+  data.
 
 ## Temporary Demo Implementations
 
-- `apps/web/src/lib/mock-data.ts` is the central static seed data source for dashboard records, active opportunities, attention panels, and the Rivers State intake review.
-- `apps/web/src/lib/demo-opportunity-store.ts` and `apps/web/src/lib/demo-compliance-store.ts` are browser-local demo stores rather than production persistence.
-- `stageDemoTenderUpload` always stages the fixed Rivers State tender demo record and does not parse the selected file.
-- Intake values are manually reviewed demo values from the bundled tender image, not OCR or AI output.
-- Assessment defaults, submission checklist defaults, and compliance document defaults are seeded in code.
-- Existing browser verification artifacts live under `.verification/`.
+- `apps/web/src/lib/mock-data.ts` remains the seed source for demo
+  opportunities, attention data and the Rivers State intake review. The seed is
+  used only by the demo stores and repository implementation.
+- `demo-opportunity-store.ts` and `demo-compliance-store.ts` are browser-local
+  demo stores. They now sit behind the repository contract.
+- `stageDemoTenderUpload` always stages the fixed Rivers State tender demo record
+  and does not parse the selected file.
+- Intake values are manually reviewed demo values from the bundled tender image,
+  not OCR or AI output.
+- Assessment defaults, submission checklist defaults and compliance document
+  defaults are seeded in code.
+- The dashboard shows seeded demo data on first render, then hydrates from
+  `localStorage`.
 
 ## localStorage Usage
 
 - Opportunity workflow key: `eldov-bidos-demo-opportunity-store-v1`.
 - Compliance vault key: `eldov-bidos-demo-compliance-store-v1`.
-- Stored data includes tender opportunity metadata, intake review fields, compliance requirement overrides, assessment records, bid tasks, approvals, checklist items, submission receipts, compliance document metadata, filenames, and expiry/review state.
-- The stores validate and normalize JSON on hydration, but the data is still client-visible and user-editable through browser developer tools.
+- The UI reads and writes through `src/lib/data`, not the stores directly.
+- Stored data includes tender metadata, intake fields, compliance requirement
+  overrides, assessment records, tasks, approvals, checklist items, submission
+  receipts, compliance document metadata, filenames and expiry state.
+- Stores validate and normalize JSON on hydration and repair missing default
+  records. Data remains client-visible and editable through browser developer
+  tools.
 
 ## Mock Or Metadata-Only File Handling
 
-- Tender upload validates selected file type and size in the browser, then stores only the selected filename and source.
-- Compliance document add/replace stores only metadata, selected filename, and inferred file type.
+- Tender upload validates file type and size in the browser, then stores only
+  the selected filename and source.
+- Compliance document add/replace stores only metadata, the selected filename
+  and the inferred file type.
 - Submission recording stores receipt and photograph filenames only.
-- No actual file bytes are uploaded, scanned, encrypted, virus-scanned, versioned, or stored privately.
-- The only bundled document asset is `apps/web/public/demo-documents/rivers-state-ministry-of-works-tender.jpg`.
+- No file bytes are uploaded, scanned, encrypted, virus-scanned, versioned or
+  stored privately.
+- The only bundled document asset is
+  `apps/web/public/demo-documents/rivers-state-ministry-of-works-tender.jpg`.
+
+## Automated Tests
+
+- Runner: Vitest with jsdom and React Testing Library.
+- Root command: `npm test`.
+- Web commands: `npm run test --workspace=web`,
+  `npm run test:watch --workspace=web`.
+- Current result: 45 passing tests across 7 files.
+- Covered: localStorage parsing/hydration/validation, repository hydration and
+  writes, opportunity stage transitions, document expiry status and buckets,
+  compliance matching/scoring/blockers, weighted assessment scoring and
+  recommendation thresholds, approval blockers, checklist gates and submission
+  readiness.
+- Not covered yet: full page rendering with the router, browser end-to-end
+  flows, accessibility scans and Playwright tests.
 
 ## Known Technical Debt
 
-- No production backend, route handlers, API contracts, repositories, migrations, database, or server-side domain layer.
-- No authentication, authorization, roles, tenant isolation, or organization scoping.
-- No automated tests are configured in package scripts.
-- Money values are stored as numbers/strings in demo records, not integer minor units.
-- Opportunity workflow transitions are implemented in the demo store but not yet modeled as audited server-side domain transitions.
-- Dashboard and detail pages do not share the same hydrated state as the Opportunities workflow.
-- Compliance matching is deterministic keyword/category matching, not document-aware extraction.
-- File upload controls do not provide private storage, virus scanning, OCR, or immutable evidence records.
-- The app README is still the default Next.js starter README and does not describe Eldov BidOS.
-- `.verification/` contains many browser profile artifacts that should be reviewed before production repository hygiene work.
+- No production backend, route handlers, API contracts, migrations, database or
+  server-side domain layer.
+- No authentication, authorization, roles, tenant isolation or organization
+  scoping.
+- The HTTP repository implementation and API mode are not built.
+- Money values are stored as numbers/strings in demo records, not integer minor
+  units.
+- Opportunity workflow transitions are pure functions in the client bundle, but
+  they are not yet audited server-side transitions.
+- Compliance matching is deterministic keyword/category matching, not
+  document-aware extraction.
+- File upload controls do not provide private storage, virus scanning, OCR or
+  immutable evidence records.
+- Dashboard metrics and attention lists are demo-only summaries, not production
+  reporting.
+- Browser verification artifacts still exist on disk under `.verification/` but
+  are no longer tracked by Git.
 
 ## Missing Production Capabilities
 
-- Cognito authentication and role-based authorization.
-- API Gateway/Lambda backend APIs.
-- PostgreSQL data model, migrations, and transactional repositories.
-- Private S3 object storage for tender and compliance documents.
-- Textract OCR and Bedrock structured tender extraction.
+All items below are planned, not built. The target platform is Microsoft Azure.
+
+- Microsoft Entra External ID authentication and role-based authorization.
+- Azure Container Apps API and Azure Container Registry.
+- Azure Database for PostgreSQL Flexible Server data model and migrations.
+- Private Azure Blob Storage for tender and compliance documents.
+- Azure AI Document Intelligence OCR and Azure OpenAI structured extraction.
 - Audit events for material production actions.
-- Notifications for deadlines, approvals, document expiry, and processing failures.
-- CloudWatch monitoring, alarms, and operational dashboards.
-- GitHub Actions CI/CD with OIDC.
-- Infrastructure as code with AWS CDK.
-- Automated unit, component, integration, accessibility, and Playwright tests.
+- Azure Functions timer-triggered document-expiry alerts with Azure
+  Communication Services email.
+- Application Insights and Log Analytics monitoring and alarms.
+- GitHub Actions CI/CD with OIDC, managed separately by the project owner.
+- Terraform infrastructure as code, managed separately by the project owner.
 
 ## Current MVP Completion Status
 
-The prototype is strong enough to demonstrate the core bid-operations workflow end to end for seeded/demo data:
+The prototype demonstrates the core bid-operations workflow end to end for
+demo data:
 
-- Upload a local tender selection.
-- Review the prefilled Rivers State intake data.
-- Complete intake and move to assessment.
+- Add or upload a tender.
+- Open an intake review for any stored opportunity and confirm tender data.
 - Match eligibility requirements against the local compliance vault.
-- Score the opportunity and manage preparation tasks.
-- Capture approvals, checklist readiness, and submission metadata.
+- Score the opportunity, record a management decision and manage preparation
+  tasks.
+- Capture approvals, checklist readiness and submission metadata.
+- See added opportunities and expiring documents on the dashboard.
 
-It is not production-ready because all meaningful business data remains client-side or static, documents are filename metadata only, and there is no server-side identity, authorization, storage, database, audit, or automated regression suite.
+It is not production-ready because all business data is client-side, documents
+are filename metadata only, and there is no server-side identity,
+authorization, storage, database, audit or monitored deployment.
 
 ## Next Recommended Milestone
 
-Milestone 1 should stabilize the prototype before backend expansion:
+Milestone 2 should add the shared backend:
 
-- Align dashboard/detail routes with the shared demo store or explicitly mark them as static shell surfaces.
-- Add tests around localStorage hydration, opportunity transitions, compliance status/matching, assessment scoring, approval blockers, and submission readiness.
-- Document the current demo data model and acceptance criteria for the PostgreSQL/API migration.
+- Implement the HTTP versions of `OpportunityRepository` and
+  `ComplianceDocumentRepository` against a typed API.
+- Design the PostgreSQL schema for organizations, opportunities, intake reviews,
+  requirements, compliance documents and reviews, assessments, tasks, approvals,
+  checklists, submissions and audit events.
+- Move money values to integer minor units.
+- Validate stage transitions and approval gates server-side.
+- Keep the localStorage implementation as an explicit demo mode.

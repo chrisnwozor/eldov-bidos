@@ -68,7 +68,7 @@ npm run build
 
 ## Current Product Boundary
 
-The current application is an interactive prototype. It uses a Next.js frontend, static mock data, browser `localStorage` demo stores, and metadata-only file handling. Production authentication, backend APIs, PostgreSQL persistence, private S3 document storage, OCR/AI extraction, audit history, notifications, monitoring, and cloud infrastructure remain future roadmap work.
+The current application is an interactive prototype. It uses a Next.js frontend, static mock data, browser `localStorage` demo stores, and metadata-only file handling. Production authentication, backend APIs, PostgreSQL persistence, private Azure Blob document storage, OCR/AI extraction, audit history, notifications, monitoring, and cloud infrastructure remain future roadmap work.
 
 ## Agent Roster
 
