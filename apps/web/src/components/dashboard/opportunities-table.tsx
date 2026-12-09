@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { ClipboardListIcon, MoreHorizontalIcon } from "lucide-react"
 
-import type { Opportunity, OpportunityStage } from "@/lib/mock-data"
+import type { Opportunity, OpportunityStage } from "@/lib/data"
 import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
