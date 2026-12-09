@@ -1,0 +1,9 @@
+**/node_modules
+**/.next
+.git
+.verification
+.codex
+.agents
+*.log
+**/.env*
+!**/.env.example
