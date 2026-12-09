@@ -1,15 +1,11 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { usePathname } from "next/navigation"
-import {
-  BellIcon,
-  ChevronDownIcon,
-  SearchIcon,
-} from "lucide-react"
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { BellIcon, ChevronDownIcon, SearchIcon } from "lucide-react";
 
-import { getNavigationItem } from "@/lib/navigation"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { getNavigationItem } from "@/lib/navigation";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -17,22 +13,23 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-import { Button } from "@/components/ui/button"
+} from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { SidebarTrigger } from "@/components/ui/sidebar"
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 
 export function AppHeader() {
-  const pathname = usePathname()
-  const currentItem = getNavigationItem(pathname)
+  const pathname = usePathname();
+  const currentItem = getNavigationItem(pathname);
 
   return (
     <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 px-4 shadow-sm backdrop-blur supports-backdrop-filter:bg-white/85 sm:px-6 lg:px-8">
@@ -120,14 +117,16 @@ export function AppHeader() {
               />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 rounded-lg">
-              <DropdownMenuLabel>
-                <span className="block text-sm font-medium text-zinc-900">
-                  Amina Ops
-                </span>
-                <span className="block text-xs font-normal text-zinc-500">
-                  Eldov Procurement Team
-                </span>
-              </DropdownMenuLabel>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>
+                  <span className="block text-sm font-medium text-zinc-900">
+                    Amina Ops
+                  </span>
+                  <span className="block text-xs font-normal text-zinc-500">
+                    Eldov Procurement Team
+                  </span>
+                </DropdownMenuLabel>
+              </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem>Profile</DropdownMenuItem>
               <DropdownMenuItem>Workspace Settings</DropdownMenuItem>
@@ -137,5 +136,5 @@ export function AppHeader() {
         </div>
       </div>
     </header>
-  )
+  );
 }
