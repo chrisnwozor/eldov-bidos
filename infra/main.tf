@@ -153,6 +153,10 @@ resource "azurerm_container_app" "web" {
         name  = "AUTH_URL"
         value = var.app_public_url
       }
+      env {
+        name  = "SUPPORT_EMAIL"
+        value = "christophernwozor@gmail.com"
+      }
     }
   }
 
@@ -409,6 +413,11 @@ resource "azurerm_function_app_flex_consumption" "alerts" {
     ALERT_RECIPIENTS      = join(",", var.allowed_emails)
     APP_URL               = var.app_public_url
     ALERT_SCHEDULE        = "0 0 12 * * *"
+  }
+  lifecycle {
+    ignore_changes = [
+      tags["hidden-link: /app-insights-resource-id"],
+    ]
   }
 }
 
