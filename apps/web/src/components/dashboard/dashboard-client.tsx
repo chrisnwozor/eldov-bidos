@@ -14,6 +14,7 @@ import {
   type DashboardMetric,
   type Opportunity,
 } from "@/lib/data"
+import { appConfig } from "@/lib/env"
 import { AttentionPanel } from "@/components/dashboard/attention-panel"
 import { DocumentsExpiringPanel } from "@/components/dashboard/documents-expiring-panel"
 import { MetricCard } from "@/components/dashboard/metric-card"
@@ -65,7 +66,11 @@ function getDashboardMetrics({
       label: "Active Opportunities",
       value: activeOpportunities.length,
       detail: "Across federal, state and agency tenders",
-      helper: `${opportunities.length} tracked in the local demo store`,
+      helper: `${opportunities.length} tracked in ${
+        appConfig.dataSource === "api"
+          ? "the shared database"
+          : "the local demo store"
+      }`,
       tone: "neutral",
     },
     {

@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/db/client"
+import { requireApiSession } from "@/lib/api/auth"
 import {
   createOpportunityResponse,
   listOpportunitiesResponse,
@@ -9,6 +10,12 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 export async function GET(): Promise<Response> {
+  const unauthorized = await requireApiSession()
+
+  if (unauthorized) {
+    return unauthorized
+  }
+
   try {
     return await listOpportunitiesResponse(getDatabase())
   } catch {
@@ -17,6 +24,12 @@ export async function GET(): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const unauthorized = await requireApiSession()
+
+  if (unauthorized) {
+    return unauthorized
+  }
+
   try {
     return await createOpportunityResponse(getDatabase(), request)
   } catch {

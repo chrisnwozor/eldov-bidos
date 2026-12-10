@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/db/client"
+import { requireApiSession } from "@/lib/api/auth"
 import {
   deleteOpportunityResponse,
   getOpportunityResponse,
@@ -17,6 +18,12 @@ export async function GET(
   _request: Request,
   context: RouteContext
 ): Promise<Response> {
+  const unauthorized = await requireApiSession()
+
+  if (unauthorized) {
+    return unauthorized
+  }
+
   try {
     const { id } = await context.params
 
@@ -30,6 +37,12 @@ export async function PUT(
   request: Request,
   context: RouteContext
 ): Promise<Response> {
+  const unauthorized = await requireApiSession()
+
+  if (unauthorized) {
+    return unauthorized
+  }
+
   try {
     const { id } = await context.params
 
@@ -43,6 +56,12 @@ export async function DELETE(
   _request: Request,
   context: RouteContext
 ): Promise<Response> {
+  const unauthorized = await requireApiSession()
+
+  if (unauthorized) {
+    return unauthorized
+  }
+
   try {
     const { id } = await context.params
 

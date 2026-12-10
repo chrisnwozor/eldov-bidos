@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BellIcon, ChevronDownIcon, SearchIcon } from "lucide-react";
+import { BellIcon, SearchIcon } from "lucide-react";
 
 import { getNavigationItem } from "@/lib/navigation";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import type { SignedInUser } from "@/lib/auth/user";
+import { UserMenu } from "@/components/layout/user-menu";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -15,19 +16,10 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
-export function AppHeader() {
+export function AppHeader({ user }: { user: SignedInUser }) {
   const pathname = usePathname();
   const currentItem = getNavigationItem(pathname);
 
@@ -88,51 +80,7 @@ export function AppHeader() {
             <BellIcon aria-hidden="true" />
             <span className="absolute right-2 top-2 size-1.5 rounded-full bg-red-600" />
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  className="h-10 rounded-lg px-2 hover:bg-zinc-100"
-                  aria-label="Open user profile menu"
-                />
-              }
-            >
-              <Avatar size="sm" className="bg-zinc-100">
-                <AvatarFallback className="bg-zinc-100 text-[11px] font-semibold text-zinc-700">
-                  AO
-                </AvatarFallback>
-              </Avatar>
-              <span className="hidden min-w-0 text-left sm:block">
-                <span className="block max-w-28 truncate text-sm font-medium text-zinc-900">
-                  Amina Ops
-                </span>
-                <span className="block max-w-28 truncate text-xs text-zinc-500">
-                  Bid Manager
-                </span>
-              </span>
-              <ChevronDownIcon
-                aria-hidden="true"
-                className="hidden size-4 text-zinc-500 sm:block"
-              />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 rounded-lg">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>
-                  <span className="block text-sm font-medium text-zinc-900">
-                    Amina Ops
-                  </span>
-                  <span className="block text-xs font-normal text-zinc-500">
-                    Eldov Procurement Team
-                  </span>
-                </DropdownMenuLabel>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem>Profile</DropdownMenuItem>
-              <DropdownMenuItem>Workspace Settings</DropdownMenuItem>
-              <DropdownMenuItem>Support</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <UserMenu user={user} />
         </div>
       </div>
     </header>

@@ -9,8 +9,15 @@ import {
   SidebarProvider,
 } from "@/components/ui/sidebar"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import type { SignedInUser } from "@/lib/auth/user"
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  user,
+}: {
+  children: ReactNode
+  user: SignedInUser
+}) {
   return (
     <TooltipProvider>
       <SidebarProvider
@@ -25,7 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <AppSidebar />
         <SidebarInset className="min-h-svh min-w-0 bg-zinc-100">
-          <AppHeader />
+          <AppHeader user={user} />
           <div className="flex min-w-0 flex-1 flex-col px-4 py-4 sm:px-6 lg:px-8">
             {children}
           </div>
