@@ -18,7 +18,7 @@ NOT BUILT. The default data source remains the browser demo store.
 
 ## Current Branch And Repository Structure
 
-Current branch: `feat/expiry-alerts`
+Current branch: `feat/polish-and-hardening`
 
 - `apps/web/` - the Next.js application.
 - `apps/alerts/` - the Azure Functions app that sends the daily compliance
@@ -201,6 +201,34 @@ stays with the project owner.
 - Root `lint`, `typecheck` and `test` run across `web`, `alerts` and
   `compliance-rules`. The root `build` builds the shared package first.
 
+## Milestone 5 Outcome: Polish And Server-Side Workflow Enforcement
+
+This milestone hardens the API and finishes the account menu. It adds no cloud
+resources and no infrastructure.
+
+- Alert email: when a document name and type are the same, the HTML table shows
+  one "Document" column with the text once. When they differ, the type appears
+  as a small secondary line under the name. The plain-text body uses the same
+  rule: `Name` or `Name (Type)`.
+- User menu: "Profile" opens a read-only `/profile` page with the signed-in
+  name, email, avatar and a "Sign out" button. "Support" is a `mailto:` link to
+  the server-only `SUPPORT_EMAIL` value and is hidden when that value is empty.
+  "Workspace Settings" was removed because no settings exist yet.
+- Server-side workflow gates: `PUT /api/opportunities/[id]` loads the stored
+  record before it writes. It rejects a stage change that the pure
+  `opportunity-workflow` rules do not allow. It also rejects a submission that
+  is marked ready or recorded when the pure `submission-readiness` approval and
+  checklist gates fail. Rejections return 409 with a stable message that
+  contains no user, token or database detail. The guard module is
+  `apps/web/src/lib/opportunity-update-guard.ts`; it imports the existing rule
+  modules and copies no rule logic.
+- Tests: alert email content tests cover matching and different name/type
+  values. User-menu tests cover the Profile link, the Support mailto link, the
+  hidden Support item and the removed Workspace Settings item. API handler tests
+  cover allowed and rejected stage changes and blocked and allowed submissions.
+- Configuration: `SUPPORT_EMAIL` is documented in `apps/web/.env.example` as an
+  optional server-only value.
+
 ## Completed Prototype Modules
 
 - Professional application shell and dashboard:
@@ -311,12 +339,12 @@ stays with the project owner.
 
 - Runner: Vitest. The web app uses jsdom and React Testing Library; the shared
   package and the alerts app use the Node environment.
-- Root command: `npm test` runs every workspace: 171 tests across 22 files.
+- Root command: `npm test` runs every workspace: 179 tests across 22 files.
 - Web commands: `npm run test --workspace=web`,
   `npm run test:watch --workspace=web`.
 - Alerts commands: `npm run test --workspace=alerts`,
   `npm run test:watch --workspace=alerts`.
-- Current result: 120 web tests, 39 alerts tests and 12 shared rules tests.
+- Current result: 127 web tests, 40 alerts tests and 12 shared rules tests.
 - Covered: localStorage parsing/hydration/validation, repository hydration,
   writes and corrupt-storage recovery, generated intake reviews for manual
   opportunities, opportunity stage transitions, document expiry status and buckets,
@@ -336,7 +364,9 @@ stays with the project owner.
   policy, 401 on every protected API handler without a valid session, and the
   public health endpoint.
 - Header coverage: the user menu shows the signed-in name, email and Google
-  avatar source, falls back to the email and initials, and calls sign-out.
+  avatar source, falls back to the email and initials, links Profile to
+  `/profile`, links Support to the configured mail address, hides Support when
+  no address is set, omits Workspace Settings, and calls sign-out.
 - Not covered yet: full page rendering with the router, browser end-to-end
   flows, accessibility scans and Playwright tests.
 
@@ -345,16 +375,18 @@ stays with the project owner.
 - **Authorization is an email allow-list only.** Authentication works, but there
   are no roles, tenant isolation or organization scoping. Every approved user can
   read and write all data.
-- API writes replace a whole opportunity record. Workflow transitions and approval
-  gates are applied by the client reducer, not re-validated on the server.
+- API writes replace a whole opportunity record. PUT now enforces stage
+  transitions and the submission approval and checklist gates with the shared
+  pure rules. Intake review, compliance matching and assessment scoring still
+  rely on the client, and no audit event is written.
 - JSONB workflow documents cannot enforce their internal shape in the database; Zod
   validates them at the API boundary.
 - There is no optimistic concurrency control. Two users who edit one opportunity
   at the same time can overwrite each other (last write wins).
 - Money values are stored as numbers/strings in demo records, not integer minor
   units.
-- Opportunity workflow transitions are pure functions in the client bundle, but
-  they are not yet audited server-side transitions.
+- Opportunity workflow transitions are now validated on the server, but they
+  are not yet written to an audit log.
 - Compliance matching is deterministic keyword/category matching, not
   document-aware extraction.
 - File upload controls do not provide private storage, virus scanning, OCR or
@@ -415,7 +447,8 @@ the shared backend:
   commercial reviewer, executive approver, administrator and read-only viewer)
   on top of the email allow-list.
 - Add organization ownership to every table and scope every query by organization.
-- Re-validate stage transitions, approval gates and checklist gates on the server.
+- Extend server-side validation to intake review, compliance matching and
+  assessment scoring.
 - Add audit events for material writes.
 - Add optimistic concurrency control to prevent lost updates.
 - Move money values to integer minor units.
