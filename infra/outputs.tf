@@ -25,3 +25,7 @@ output "azure_tenant_id" {
 output "azure_subscription_id" {
   value = data.azurerm_client_config.current.subscription_id
 }
+
+output "alert_sender_address" {
+  value = "DoNotReply@${azurerm_email_communication_service_domain.azure.mail_from_sender_domain}"
+}
