@@ -71,6 +71,10 @@ resource "azurerm_container_app" "web" {
     server   = azurerm_container_registry.main.login_server
     identity = azurerm_user_assigned_identity.app.id
   }
+  secret {
+    name  = "database-url"
+    value = azurerm_key_vault_secret.database_url.value
+  }
 
   ingress {
     external_enabled = true
@@ -91,6 +95,21 @@ resource "azurerm_container_app" "web" {
       image  = "${azurerm_container_registry.main.login_server}/eldov-bidos:${var.app_image_tag}"
       cpu    = 0.25
       memory = "0.5Gi"
+
+      env {
+        name        = "DATABASE_URL"
+        secret_name = "database-url"
+      }
+
+      env {
+        name  = "DATABASE_SSL"
+        value = "true"
+      }
+
+      env {
+        name  = "RUN_MIGRATIONS_ON_START"
+        value = "true"
+      }
     }
   }
 
@@ -98,7 +117,10 @@ resource "azurerm_container_app" "web" {
     ignore_changes = [template[0].container[0].image]
   }
 
-  depends_on = [azurerm_role_assignment.app_acr_pull]
+  depends_on = [
+    azurerm_role_assignment.app_acr_pull,
+    azurerm_role_assignment.app_kv_secrets_user,
+  ]
 }
 
 data "azurerm_client_config" "current" {}
@@ -132,4 +154,88 @@ resource "azurerm_role_assignment" "github_app_contributor" {
   scope                = azurerm_container_app.web.id
   role_definition_name = "Contributor"
   principal_id         = azurerm_user_assigned_identity.github_deploy.principal_id
+}
+
+# ---------- Database ----------
+resource "random_password" "db" {
+  length  = 32
+  special = false
+}
+
+resource "azurerm_postgresql_flexible_server" "main" {
+  name                          = "psql-${local.name_suffix}-${var.unique_suffix}"
+  resource_group_name           = azurerm_resource_group.main.name
+  location                      = azurerm_resource_group.main.location
+  version                       = "16"
+  sku_name                      = "B_Standard_B1ms"
+  storage_mb                    = 32768
+  backup_retention_days         = 7
+  public_network_access_enabled = true
+  administrator_login           = "eldovadmin"
+  administrator_password        = random_password.db.result
+  tags                          = local.tags
+
+  authentication {
+    password_auth_enabled = true
+  }
+
+  lifecycle {
+    ignore_changes = [zone]
+  }
+}
+
+resource "azurerm_postgresql_flexible_server_database" "app" {
+  name      = "eldov"
+  server_id = azurerm_postgresql_flexible_server.main.id
+  charset   = "UTF8"
+  collation = "en_US.utf8"
+}
+
+resource "azurerm_postgresql_flexible_server_firewall_rule" "azure_services" {
+  name             = "allow-azure-services"
+  server_id        = azurerm_postgresql_flexible_server.main.id
+  start_ip_address = "0.0.0.0"
+  end_ip_address   = "0.0.0.0"
+}
+
+resource "azurerm_postgresql_flexible_server_firewall_rule" "admin" {
+  name             = "allow-admin-ip"
+  server_id        = azurerm_postgresql_flexible_server.main.id
+  start_ip_address = var.admin_ip_address
+  end_ip_address   = var.admin_ip_address
+}
+
+# ---------- Key Vault ----------
+resource "azurerm_key_vault" "main" {
+  name                       = "kv-${local.name_suffix}-${var.unique_suffix}"
+  location                   = azurerm_resource_group.main.location
+  resource_group_name        = azurerm_resource_group.main.name
+  tenant_id                  = data.azurerm_client_config.current.tenant_id
+  sku_name                   = "standard"
+  rbac_authorization_enabled = true
+  soft_delete_retention_days = 7
+  purge_protection_enabled   = false
+  tags                       = local.tags
+}
+
+# You (running Terraform) can write secrets
+resource "azurerm_role_assignment" "me_kv_secrets_officer" {
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# The app can only read secrets
+resource "azurerm_role_assignment" "app_kv_secrets_user" {
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.app.principal_id
+}
+
+resource "azurerm_key_vault_secret" "database_url" {
+  name         = "database-url"
+  key_vault_id = azurerm_key_vault.main.id
+  value        = "postgres://eldovadmin:${random_password.db.result}@${azurerm_postgresql_flexible_server.main.fqdn}:5432/${azurerm_postgresql_flexible_server_database.app.name}"
+
+  depends_on = [azurerm_role_assignment.me_kv_secrets_officer]
 }

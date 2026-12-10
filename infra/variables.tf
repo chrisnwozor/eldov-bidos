@@ -46,3 +46,8 @@ variable "github_repository" {
   type        = string
   default     = "chrisnwozor@61786490/eldov-bidos@1316931341"
 }
+
+variable "admin_ip_address" {
+  description = "Your public IP, allowed through the database firewall"
+  type        = string
+}

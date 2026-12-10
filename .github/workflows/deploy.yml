@@ -41,6 +41,8 @@ jobs:
       - name: Build and push image
         uses: docker/build-push-action@v6
         with:
+          build-args: |
+            NEXT_PUBLIC_DATA_SOURCE=api
           context: .
           push: true
           tags: ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}
