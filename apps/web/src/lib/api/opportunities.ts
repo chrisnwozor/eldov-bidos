@@ -1,0 +1,196 @@
+import type { Database } from "@/lib/db/client"
+import {
+  opportunityRecordSchema,
+  resourceIdSchema,
+  type OpportunityRecord,
+} from "@/lib/api/schemas"
+import {
+  errorResponse,
+  internalErrorResponse,
+  jsonResponse,
+  noContentResponse,
+  notFoundResponse,
+  readJson,
+  validationErrorResponse,
+} from "@/lib/api/responses"
+import {
+  archiveOpportunityRecord,
+  createOpportunityRecord,
+  getOpportunityRecord,
+  listOpportunityRecords,
+  replaceOpportunityRecord,
+} from "@/lib/db/repository"
+
+/**
+ * Request handlers for the opportunity API. Route files are thin wrappers, so
+ * the tests can call these functions with an in-process Postgres handle.
+ */
+
+export async function listOpportunitiesResponse(
+  db: Database
+): Promise<Response> {
+  try {
+    const records = await listOpportunityRecords(db)
+
+    return jsonResponse({ opportunities: records })
+  } catch {
+    return internalErrorResponse()
+  }
+}
+
+export async function createOpportunityResponse(
+  db: Database,
+  request: Request
+): Promise<Response> {
+  const parsedJson = await readJson(request)
+
+  if (!parsedJson.ok) {
+    return parsedJson.response
+  }
+
+  const parsed = opportunityRecordSchema.safeParse(parsedJson.value)
+
+  if (!parsed.success) {
+    return validationErrorResponse(parsed.error)
+  }
+
+  if (!workflowBelongsToOpportunity(parsed.data)) {
+    return errorResponse(
+      400,
+      "Validation failed.",
+      [
+        {
+          path: "opportunity.id",
+          message: "Every workflow record must use the opportunity id.",
+        },
+      ]
+    )
+  }
+
+  try {
+    const created = await createOpportunityRecord(db, parsed.data)
+
+    if (!created) {
+      return errorResponse(409, "An opportunity with this id already exists.")
+    }
+
+    return jsonResponse({ opportunity: created }, 201)
+  } catch {
+    return internalErrorResponse()
+  }
+}
+
+export async function getOpportunityResponse(
+  db: Database,
+  id: string
+): Promise<Response> {
+  const parsedId = resourceIdSchema.safeParse(id)
+
+  if (!parsedId.success) {
+    return validationErrorResponse(parsedId.error)
+  }
+
+  try {
+    const record = await getOpportunityRecord(db, id)
+
+    if (!record) {
+      return notFoundResponse("Opportunity not found.")
+    }
+
+    return jsonResponse({ opportunity: record })
+  } catch {
+    return internalErrorResponse()
+  }
+}
+
+export async function updateOpportunityResponse(
+  db: Database,
+  id: string,
+  request: Request
+): Promise<Response> {
+  const parsedId = resourceIdSchema.safeParse(id)
+
+  if (!parsedId.success) {
+    return validationErrorResponse(parsedId.error)
+  }
+
+  const parsedJson = await readJson(request)
+
+  if (!parsedJson.ok) {
+    return parsedJson.response
+  }
+
+  const parsed = opportunityRecordSchema.safeParse(parsedJson.value)
+
+  if (!parsed.success) {
+    return validationErrorResponse(parsed.error)
+  }
+
+  if (parsed.data.opportunity.id !== id) {
+    return errorResponse(400, "Validation failed.", [
+      {
+        path: "opportunity.id",
+        message: "The body id must match the URL id.",
+      },
+    ])
+  }
+
+  if (!workflowBelongsToOpportunity(parsed.data)) {
+    return errorResponse(400, "Validation failed.", [
+      {
+        path: "opportunity.id",
+        message: "Every workflow record must use the opportunity id.",
+      },
+    ])
+  }
+
+  try {
+    const updated = await replaceOpportunityRecord(db, parsed.data)
+
+    if (!updated) {
+      return notFoundResponse("Opportunity not found.")
+    }
+
+    return jsonResponse({ opportunity: updated })
+  } catch {
+    return internalErrorResponse()
+  }
+}
+
+export async function deleteOpportunityResponse(
+  db: Database,
+  id: string
+): Promise<Response> {
+  const parsedId = resourceIdSchema.safeParse(id)
+
+  if (!parsedId.success) {
+    return validationErrorResponse(parsedId.error)
+  }
+
+  try {
+    const archived = await archiveOpportunityRecord(db, id)
+
+    if (!archived) {
+      return notFoundResponse("Opportunity not found.")
+    }
+
+    return noContentResponse()
+  } catch {
+    return internalErrorResponse()
+  }
+}
+
+function workflowBelongsToOpportunity(record: OpportunityRecord): boolean {
+  const id = record.opportunity.id
+  const workflowRecords = [
+    record.intakeReview,
+    record.complianceReview,
+    record.assessment,
+    record.submission,
+  ]
+
+  return workflowRecords.every(
+    (workflowRecord) =>
+      workflowRecord === null || workflowRecord.opportunityId === id
+  )
+}
