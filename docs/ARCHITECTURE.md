@@ -29,11 +29,12 @@ is an interactive prototype, not a production system.
   demo tender image.
 - Database: PostgreSQL through Drizzle ORM and node-postgres (`pg`), with
   versioned SQL migrations in `apps/web/drizzle/`.
-- API: Next.js App Router route handlers under `apps/web/src/app/api`. They are
-  unauthenticated. Authentication is NOT BUILT.
+- Authentication: Auth.js (NextAuth v5) with the Google provider, JWT sessions
+  and an email allow-list. `apps/web/src/proxy.ts` intercepts every request and
+  `apps/web/src/auth.ts` holds the provider and allow-list `signIn` callback.
 - Tests: Vitest + React Testing Library under `apps/web/src`, plus PGlite
   (in-process Postgres) for the migrations, database repository and API handlers.
-- Still absent: authentication, authorization, private storage, cloud
+- Still absent: roles, organization scoping, private storage, cloud
   infrastructure, container definitions and CI/CD pipelines. The project owner
   manages containers, CI/CD and Terraform separately.
 
@@ -54,8 +55,9 @@ flowchart LR
 
 ## PostgreSQL Data Layer (Build Status: Built)
 
-> **Authentication is NOT BUILT.** Every API route is unauthenticated. Do not
-> expose this API outside a trusted development or staging network.
+> **Authentication is built.** Every API route requires an Auth.js session from
+> an allow-listed Google account. Authorization is still only the email
+> allow-list: there are no roles or organization scopes.
 
 The shared backend is built inside the same Next.js app:
 
@@ -99,14 +101,32 @@ Server timestamps (`created_at`, `updated_at`) are timestamptz. The domain recor
 keep their existing `lastUpdated`, `createdAt` and `issueDate` strings so the UI
 contract does not change.
 
+## Authentication And Authorization (Build Status: Built)
+
+Auth.js (NextAuth v5) authenticates users with the Google provider. The session
+is a JWT in an encrypted cookie, so the database needs no user, account or
+session tables. `apps/web/src/auth.ts` configures the provider and the `signIn`
+callback, which accepts only verified Google emails present in
+`ALLOWED_EMAILS` (comma-separated, case-insensitive, fail closed when empty).
+
+`apps/web/src/proxy.ts` (Next.js 16 request interception, formerly
+`middleware.ts`) protects every page and API route. Anonymous page requests
+redirect to `/sign-in`; anonymous API requests return 401 JSON. `/api/health`,
+`/api/auth/*`, `/sign-in`, `/access-denied` and static assets are public. Every
+protected route handler also calls `requireApiSession`, and the protected route
+layout calls `auth()` again, so proxy coverage is never the only control.
+
+Authorization is the email allow-list only. Roles, organization ownership and
+tenant isolation are NOT BUILT.
+
 ### Build-time versus runtime
 
 `NEXT_PUBLIC_*` values are inlined into the browser bundle at build time. A
 production image must be built with `NEXT_PUBLIC_DATA_SOURCE=api`; setting that
-variable only when the container starts leaves the bundle on localStorage. The
-server-only variables (`DATABASE_URL`, `DATABASE_SSL`,
-`DATABASE_SSL_REJECT_UNAUTHORIZED`, `RUN_MIGRATIONS_ON_START`) are read at
-runtime.
+variable only when the container starts leaves the bundle on localStorage. The server-only variables (`DATABASE_URL`, `DATABASE_SSL`,
+`DATABASE_SSL_REJECT_UNAUTHORIZED`, `RUN_MIGRATIONS_ON_START`, `AUTH_SECRET`,
+`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_TRUST_HOST`, `ALLOWED_EMAILS`) are
+read at runtime.
 
 ### Migrations
 

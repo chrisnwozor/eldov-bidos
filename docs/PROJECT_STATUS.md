@@ -11,16 +11,26 @@ requirements against the compliance vault, assess bid viability, coordinate
 preparation tasks, collect approvals, and record submission metadata.
 
 The application is still an interactive prototype. A shared PostgreSQL backend
-and an unauthenticated HTTP API now exist, and API mode is implemented.
-**Authentication, authorization and private cloud file storage are NOT BUILT.**
-The default data source remains the browser demo store.
+and an HTTP API now exist, and API mode is implemented. **Authentication is
+BUILT** with Google sign-in through Auth.js and JWT sessions. **Authorization is
+an email allow-list only: there are no roles.** Private cloud file storage is
+NOT BUILT. The default data source remains the browser demo store.
 
 ## Current Branch And Repository Structure
 
-Current branch: `feat/postgres-api`
+Current branch: `feat/google-auth`
 
 - `apps/web/` - the only active npm workspace app.
-- `apps/web/src/app/` - Next.js App Router pages.
+- `apps/web/src/auth.ts` - Auth.js (NextAuth v5) configuration, Google provider
+  and the allow-list `signIn` callback.
+- `apps/web/src/proxy.ts` - Next.js 16 request interception (formerly
+  middleware). Every page and API route needs a session, except public paths.
+- `apps/web/src/app/(app)/` - protected pages rendered inside the application
+  shell.
+- `apps/web/src/app/(auth)/` - public sign-in and access-denied pages.
+- `apps/web/src/app/api/auth/[...nextauth]/route.ts` - Auth.js route handler.
+- `apps/web/src/lib/auth/` - pure allow-list and proxy request-policy rules.
+- `apps/web/src/app/` - Next.js App Router routes.
 - `apps/web/src/components/` - layout, dashboard, opportunities, compliance and
   shadcn/ui-style components.
 - `apps/web/src/lib/` - demo stores, seed data, pure domain rules, navigation and
@@ -111,9 +121,43 @@ production release because authentication is missing.
   cold-cache update with the PUT-to-POST fallback, workflow writes, tender
   re-upload preservation and delete.
 
-**Authentication is NOT BUILT.** Every API route is unauthenticated. There are no
-users, roles, sessions or organization isolation. The API must stay on a trusted
-network until authentication and authorization exist.
+**Authentication is now built** (see the next section). Every API route requires
+a signed-in, allow-listed Google account. There are still no roles or
+organization isolation, so every approved user can read and write all data.
+
+## Milestone 3 Outcome: Google Authentication
+
+Milestone 3 (authentication) is built. Authorization is the email allow-list
+only; there are no roles or organization scoping yet.
+
+- Auth.js (NextAuth `5.0.0-beta.32`) with the Google provider and JWT sessions.
+  No user, account or session tables were added.
+- Allow-list: the `signIn` callback rejects any account that is not from Google,
+  whose `email_verified` claim is not `true`, or whose email is not in
+  `ALLOWED_EMAILS`. The list is comma-separated, trimmed and case-insensitive.
+  A missing or empty list denies everyone (fail closed). Rejected users land on
+  `/access-denied`.
+- App protection: `apps/web/src/proxy.ts` (Next.js 16 request interception)
+  checks every page and API request. Anonymous page requests redirect to
+  `/sign-in` with a `callbackUrl`. Anonymous API requests return
+  `401 {"error":"Authentication required."}`. Public paths are `/api/health`,
+  `/api/auth/*`, `/sign-in`, `/access-denied` and static assets.
+- Defense in depth: every protected API route handler calls
+  `requireApiSession`, and the protected route layout calls `auth()` again. The
+  allow-list is checked per request, so removing an address takes effect even if
+  a JWT still exists.
+- UI: the header shows the signed-in name, email and Google avatar, and the user
+  menu signs out. The dashboard helper text names the active data source instead
+  of always saying "local demo store".
+- Configuration: `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`,
+  `AUTH_TRUST_HOST=true` and `ALLOWED_EMAILS` are server-only runtime values.
+  Google OAuth redirect URI: `<APP_URL>/api/auth/callback/google`.
+- Tests: allow-list parsing and matching (allowed, denied, empty list, case
+  differences), proxy request policy, 401 responses on every protected API
+  handler, and the public `/api/health` route.
+
+Authorization is **email allow-list only**. Roles, organization ownership and
+tenant isolation are still NOT BUILT.
 
 ## Completed Prototype Modules
 
@@ -227,7 +271,7 @@ network until authentication and authorization exist.
 - Root command: `npm test`.
 - Web commands: `npm run test --workspace=web`,
   `npm run test:watch --workspace=web`.
-- Current result: 90 passing tests across 13 files.
+- Current result: 126 passing tests across 16 files.
 - Covered: localStorage parsing/hydration/validation, repository hydration,
   writes and corrupt-storage recovery, generated intake reviews for manual
   opportunities, opportunity stage transitions, document expiry status and buckets,
@@ -242,13 +286,17 @@ network until authentication and authorization exist.
   create, update with nested workflow preservation, cold-cache read before PUT,
   404 PUT-to-POST fallback, decision writes, tender re-upload preservation,
   delete and compliance load/create/update/delete/error states.
+- Authentication coverage: allow-list parsing and matching (allowed, denied,
+  empty list, case differences), proxy request policy, 401 on every protected
+  API handler without a valid session, and the public health endpoint.
 - Not covered yet: full page rendering with the router, browser end-to-end
   flows, accessibility scans and Playwright tests.
 
 ## Known Technical Debt
 
-- **Authentication is NOT BUILT.** The API is unauthenticated. There are no users,
-  roles, sessions, tenant isolation or organization scoping.
+- **Authorization is an email allow-list only.** Authentication works, but there
+  are no roles, tenant isolation or organization scoping. Every approved user can
+  read and write all data.
 - API writes replace a whole opportunity record. Workflow transitions and approval
   gates are applied by the client reducer, not re-validated on the server.
 - JSONB workflow documents cannot enforce their internal shape in the database; Zod
@@ -272,8 +320,8 @@ network until authentication and authorization exist.
 
 All items below are planned, not built. The target platform is Microsoft Azure.
 
-- Microsoft Entra External ID authentication and role-based authorization
-  (**NOT BUILT**; the current API is unauthenticated).
+- Role-based authorization and organization scoping (Google authentication is
+  built, but every approved user has full access).
 - Azure Container Apps API and Azure Container Registry.
 - Organization-scoped data ownership, server-side authorization and audit events
   for the PostgreSQL data now stored in `opportunities` and `compliance_documents`.
@@ -300,14 +348,18 @@ demo data:
 - See added opportunities and expiring documents on the dashboard.
 
 API mode now shares business data through PostgreSQL, but the product is not
-production-ready: the API is unauthenticated, documents are filename metadata
-only, and there is no audit history or monitored deployment.
+production-ready: the API requires an approved Google account but has no roles,
+documents are filename metadata only, and there is no audit history or monitored
+deployment.
 
 ## Next Recommended Milestone
 
-Milestone 3 should secure and harden the shared backend:
+Authentication is built. The next milestone should add authorization and harden
+the shared backend:
 
-- Add Microsoft Entra External ID authentication and role-based authorization.
+- Add role-based authorization (bid manager, compliance officer, technical and
+  commercial reviewer, executive approver, administrator and read-only viewer)
+  on top of the email allow-list.
 - Add organization ownership to every table and scope every query by organization.
 - Re-validate stage transitions, approval gates and checklist gates on the server.
 - Add audit events for material writes.
