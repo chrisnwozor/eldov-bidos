@@ -11,6 +11,11 @@ vi.mock("next-auth/react", () => ({
   signOut: signOutMock,
 }))
 
+vi.mock("next/link", () => ({
+  default: ({ href, children }: { href: string; children?: ReactNode }) =>
+    createElement("a", { href }, children),
+}))
+
 // Base UI only renders AvatarImage after the browser loads the file, and jsdom
 // never loads images. Use light stand-ins so the test can assert the src that
 // the menu passes for the Google avatar.
@@ -53,6 +58,50 @@ describe("UserMenu", () => {
     expect(screen.getAllByText("amina@eldov.example").length).toBeGreaterThan(0)
     expect(screen.queryByTestId("avatar-image")).toBeNull()
     expect(screen.getByTestId("avatar-fallback")).toHaveTextContent("AM")
+  })
+
+  it("links Profile to the profile page", async () => {
+    const browser = userEvent.setup()
+
+    render(<UserMenu user={user} />)
+
+    await browser.click(
+      screen.getByRole("button", { name: "Open user profile menu" })
+    )
+
+    expect((await screen.findByText("Profile")).closest("a")).toHaveAttribute(
+      "href",
+      "/profile"
+    )
+  })
+
+  it("links Support to the configured support address", async () => {
+    const browser = userEvent.setup()
+
+    render(<UserMenu user={user} supportEmail="support@eldov.example" />)
+
+    await browser.click(
+      screen.getByRole("button", { name: "Open user profile menu" })
+    )
+
+    expect((await screen.findByText("Support")).closest("a")).toHaveAttribute(
+      "href",
+      "mailto:support@eldov.example"
+    )
+  })
+
+  it("hides Support and Workspace Settings when they are not available", async () => {
+    const browser = userEvent.setup()
+
+    render(<UserMenu user={user} supportEmail={null} />)
+
+    await browser.click(
+      screen.getByRole("button", { name: "Open user profile menu" })
+    )
+
+    expect(await screen.findByText("Sign out")).toBeInTheDocument()
+    expect(screen.queryByText("Support")).toBeNull()
+    expect(screen.queryByText("Workspace Settings")).toBeNull()
   })
 
   it("signs out from the user menu", async () => {

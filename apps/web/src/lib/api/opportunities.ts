@@ -6,6 +6,7 @@ import {
 } from "@/lib/api/schemas"
 import {
   errorResponse,
+  conflictResponse,
   internalErrorResponse,
   jsonResponse,
   noContentResponse,
@@ -13,6 +14,7 @@ import {
   readJson,
   validationErrorResponse,
 } from "@/lib/api/responses"
+import { getOpportunityUpdateViolation } from "@/lib/opportunity-update-guard"
 import {
   archiveOpportunityRecord,
   createOpportunityRecord,
@@ -145,6 +147,18 @@ export async function updateOpportunityResponse(
   }
 
   try {
+    const current = await getOpportunityRecord(db, id)
+
+    if (!current) {
+      return notFoundResponse("Opportunity not found.")
+    }
+
+    const violation = getOpportunityUpdateViolation(current, parsed.data)
+
+    if (violation) {
+      return conflictResponse(violation.message)
+    }
+
     const updated = await replaceOpportunityRecord(db, parsed.data)
 
     if (!updated) {

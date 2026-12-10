@@ -27,6 +27,7 @@ import {
 import {
   createComplianceDocumentFixture,
   createOpportunityFixture,
+  createReadySubmissionFixture,
 } from "@/test/fixtures"
 import { createTestDatabase, type TestDatabase } from "@/test/database"
 
@@ -195,6 +196,143 @@ describe("opportunity API handlers", () => {
     )
 
     expect(missing.status).toBe(404)
+  })
+
+  it("rejects a stage change that the workflow rules do not allow", async () => {
+    const fixture = createOpportunityFixture("opp-bad-stage")
+    await createOpportunityResponse(
+      context.db,
+      jsonRequest("/api/opportunities", "POST", fixture)
+    )
+
+    const response = await updateOpportunityResponse(
+      context.db,
+      "opp-bad-stage",
+      jsonRequest("/api/opportunities/opp-bad-stage", "PUT", {
+        ...fixture,
+        opportunity: { ...fixture.opportunity, stage: "Qualification" },
+      })
+    )
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({
+      error: "The stage cannot change from Intake to Qualification.",
+    })
+  })
+
+  it("rejects a recorded submission without the required approvals", async () => {
+    const fixture = createOpportunityFixture("opp-blocked-record")
+    await createOpportunityResponse(
+      context.db,
+      jsonRequest("/api/opportunities", "POST", fixture)
+    )
+
+    if (!fixture.submission) {
+      throw new Error("The fixture must include a submission record.")
+    }
+
+    const response = await updateOpportunityResponse(
+      context.db,
+      "opp-blocked-record",
+      jsonRequest("/api/opportunities/opp-blocked-record", "PUT", {
+        ...fixture,
+        opportunity: {
+          ...fixture.opportunity,
+          stage: "Submitted",
+          readiness: 100,
+        },
+        submission: {
+          ...fixture.submission,
+          readyMarkedAt: "2026-01-07",
+          submission: {
+            submissionMethod: "Physical submission",
+            submittedBy: "Amina Okonkwo",
+            submissionDate: "2026-01-08",
+            submissionTime: "10:00",
+            receivingOfficer: "Receiving officer",
+            acknowledgementNumber: "ACK-001",
+            submissionNotes: "",
+            receiptFilename: "",
+            photographFilename: "",
+            recordedAt: "2026-01-08",
+          },
+        },
+      })
+    )
+
+    expect(response.status).toBe(409)
+
+    const body = errorResponseSchema.parse(await response.json())
+
+    expect(body.error).toContain("The submission is not ready.")
+  })
+
+  it("rejects a ready submission that the readiness rules block", async () => {
+    const fixture = createOpportunityFixture("opp-blocked-submit")
+    await createOpportunityResponse(
+      context.db,
+      jsonRequest("/api/opportunities", "POST", fixture)
+    )
+
+    if (!fixture.submission) {
+      throw new Error("The fixture must include a submission record.")
+    }
+
+    const response = await updateOpportunityResponse(
+      context.db,
+      "opp-blocked-submit",
+      jsonRequest("/api/opportunities/opp-blocked-submit", "PUT", {
+        ...fixture,
+        opportunity: {
+          ...fixture.opportunity,
+          stage: "Ready to Submit",
+          readiness: 90,
+        },
+        submission: {
+          ...fixture.submission,
+          readyMarkedAt: "2026-01-07",
+        },
+      })
+    )
+
+    expect(response.status).toBe(409)
+
+    const body = errorResponseSchema.parse(await response.json())
+
+    expect(body.error).toContain("The submission is not ready.")
+    expect(body.error).toContain("Technical Approval is Pending.")
+  })
+
+  it("accepts a ready submission when every gate is complete", async () => {
+    const fixture = createOpportunityFixture("opp-ready-submit")
+    await createOpportunityResponse(
+      context.db,
+      jsonRequest("/api/opportunities", "POST", fixture)
+    )
+
+    const response = await updateOpportunityResponse(
+      context.db,
+      "opp-ready-submit",
+      jsonRequest("/api/opportunities/opp-ready-submit", "PUT", {
+        ...fixture,
+        opportunity: {
+          ...fixture.opportunity,
+          stage: "Ready to Submit",
+          readiness: 90,
+        },
+        submission: {
+          ...createReadySubmissionFixture("opp-ready-submit"),
+          readyMarkedAt: "2026-01-07",
+        },
+      })
+    )
+
+    expect(response.status).toBe(200)
+
+    const updated = opportunityResponseSchema.parse(await response.json())
+
+    expect(updated.opportunity.opportunity.stage).toBe("Ready to Submit")
+    expect(updated.opportunity.submission?.readyMarkedAt).toBe("2026-01-07")
   })
 
   it("deletes an opportunity and then returns 404", async () => {

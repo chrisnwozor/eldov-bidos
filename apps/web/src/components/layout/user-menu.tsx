@@ -1,9 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ChevronDownIcon, LogOutIcon } from "lucide-react";
 
-import type { SignedInUser } from "@/lib/auth/user";
+import {
+  getUserDisplayName,
+  getUserInitials,
+  type SignedInUser,
+} from "@/lib/auth/user";
 import {
   Avatar,
   AvatarFallback,
@@ -20,28 +25,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-function getUserDisplayName(user: SignedInUser): string {
-  const name = user.name?.trim();
+type UserMenuProps = {
+  user: SignedInUser;
+  supportEmail?: string | null;
+};
 
-  return name && name.length > 0 ? name : user.email;
-}
-
-function getUserInitials(user: SignedInUser): string {
-  const source = user.name?.trim() || user.email;
-  const parts = source.split(/\s+/).filter(Boolean);
-
-  if (parts.length === 0) {
-    return "?";
-  }
-
-  if (parts.length === 1) {
-    return parts[0].slice(0, 2).toUpperCase();
-  }
-
-  return `${parts[0].slice(0, 1)}${parts[parts.length - 1].slice(0, 1)}`.toUpperCase();
-}
-
-export function UserMenu({ user }: { user: SignedInUser }) {
+export function UserMenu({ user, supportEmail = null }: UserMenuProps) {
   const displayName = getUserDisplayName(user);
   const initials = getUserInitials(user);
 
@@ -98,9 +87,14 @@ export function UserMenu({ user }: { user: SignedInUser }) {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem>Profile</DropdownMenuItem>
-        <DropdownMenuItem>Workspace Settings</DropdownMenuItem>
-        <DropdownMenuItem>Support</DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/profile" />}>
+          Profile
+        </DropdownMenuItem>
+        {supportEmail ? (
+          <DropdownMenuItem render={<a href={`mailto:${supportEmail}`} />}>
+            Support
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
