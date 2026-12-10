@@ -63,6 +63,10 @@ function createEmptyComplianceState() {
   }
 }
 
+/** Stable snapshots: React requires the server snapshot to keep its identity. */
+const EMPTY_WORKFLOW_STATE = createEmptyWorkflowState()
+const EMPTY_COMPLIANCE_STATE = createEmptyComplianceState()
+
 class ApiRequestError extends Error {
   status: number
 
@@ -246,6 +250,25 @@ function recordForOpportunity(
   }
 }
 
+async function fetchOpportunityRecord(
+  opportunityId: string
+): Promise<OpportunityRecord | null> {
+  try {
+    const response = await requestJson(
+      `/api/opportunities/${encodeURIComponent(opportunityId)}`,
+      opportunityResponseSchema
+    )
+
+    return response.opportunity
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 404) {
+      return null
+    }
+
+    throw error
+  }
+}
+
 async function saveOpportunityRecord(
   record: OpportunityRecord
 ): Promise<OpportunityRecord> {
@@ -350,7 +373,7 @@ export function createHttpOpportunityRepository(): OpportunityRepository {
       return state
     },
     getServerSnapshot() {
-      return createEmptyWorkflowState()
+      return EMPTY_WORKFLOW_STATE
     },
     getIsHydrated() {
       return hydrated
@@ -394,7 +417,11 @@ export function createHttpOpportunityRepository(): OpportunityRepository {
     },
 
     async update(opportunity) {
-      const existing = recordForOpportunity(state, opportunity.id)
+      // Fall back to a fresh read so a cold cache cannot erase stored workflow
+      // state with nulls.
+      const existing =
+        recordForOpportunity(state, opportunity.id) ??
+        (await fetchOpportunityRecord(opportunity.id))
       const record: OpportunityRecord = existing
         ? { ...existing, opportunity }
         : {
@@ -590,7 +617,7 @@ export function createHttpComplianceDocumentRepository(): ComplianceDocumentRepo
       return state
     },
     getServerSnapshot() {
-      return createEmptyComplianceState()
+      return EMPTY_COMPLIANCE_STATE
     },
     getIsHydrated() {
       return hydrated

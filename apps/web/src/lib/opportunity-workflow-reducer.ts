@@ -983,12 +983,23 @@ export function applyTenderUpload(
     readiness: 0,
     completionPercentage: 92,
   }
+  // Re-uploading the tender must not wipe workflow state that is already
+  // stored for this opportunity.
   const record: OpportunityRecord = {
     opportunity,
     intakeReview: review,
-    complianceReview: null,
-    assessment: null,
-    submission: null,
+    complianceReview:
+      state.complianceReviews.find(
+        (item) => item.opportunityId === riversStateTenderOpportunityId
+      ) ?? null,
+    assessment:
+      state.assessments.find(
+        (item) => item.opportunityId === riversStateTenderOpportunityId
+      ) ?? null,
+    submission:
+      state.submissions.find(
+        (item) => item.opportunityId === riversStateTenderOpportunityId
+      ) ?? null,
   }
 
   return {

@@ -22,6 +22,9 @@ const serverEnvironmentSchema = z.object({
       "DATABASE_URL must be a postgres:// or postgresql:// connection string"
     ),
   DATABASE_SSL: z.enum(["true", "false"]).default("false"),
+  DATABASE_SSL_REJECT_UNAUTHORIZED: z
+    .enum(["true", "false"])
+    .default("true"),
   RUN_MIGRATIONS_ON_START: z.enum(["true", "false"]).default("false"),
 })
 
@@ -46,6 +49,8 @@ export function readServerEnvironment(
   const result = serverEnvironmentSchema.safeParse({
     DATABASE_URL: source.DATABASE_URL,
     DATABASE_SSL: source.DATABASE_SSL,
+    DATABASE_SSL_REJECT_UNAUTHORIZED:
+      source.DATABASE_SSL_REJECT_UNAUTHORIZED,
     RUN_MIGRATIONS_ON_START: source.RUN_MIGRATIONS_ON_START,
   })
 
@@ -77,9 +82,19 @@ export function getDatabase(): Database {
     connectionTimeoutMillis: 10_000,
     ssl:
       environment.DATABASE_SSL === "true"
-        ? { rejectUnauthorized: false }
+        ? {
+            rejectUnauthorized:
+              environment.DATABASE_SSL_REJECT_UNAUTHORIZED === "true",
+          }
         : undefined,
   })
+
+  // Idle connections can emit errors. Without a listener Node would crash the
+  // process. Do not log the error: it can contain connection details.
+  pool.on("error", () => {
+    // Request paths surface the failure as a generic 500 response.
+  })
+
   const db = drizzle(pool, { schema: databaseSchema })
 
   globalForDatabase.__eldovBidosDatabase = { pool, db }
