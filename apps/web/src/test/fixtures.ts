@@ -5,6 +5,10 @@ import {
 import type { ComplianceDocumentInput } from "@/lib/demo-compliance-store"
 import { createIntakeReviewForOpportunity } from "@/lib/intake-review-defaults"
 import type { Opportunity } from "@/lib/mock-data"
+import {
+  submissionApprovalDefinitions,
+  submissionChecklistDefinitions,
+} from "@/lib/submission-readiness"
 
 export function createOpportunityFixture(
   id = "opp-test-record"
@@ -70,6 +74,34 @@ export function createOpportunityFixture(
       submission: null,
     },
   })
+}
+
+/** A submission with every required approval and checklist item complete. */
+export function createReadySubmissionFixture(
+  opportunityId = "opp-test-record"
+): NonNullable<OpportunityRecord["submission"]> {
+  return {
+    opportunityId,
+    lastUpdated: "2026-01-07",
+    approvals: submissionApprovalDefinitions.map((definition) => ({
+      id: definition.id,
+      status: "Approved" as const,
+      reviewerName: definition.defaultReviewerName,
+      reviewDate: "2026-01-07",
+      notes: "",
+      updatedAt: "2026-01-07",
+    })),
+    checklistItems: submissionChecklistDefinitions.map((definition) => ({
+      id: definition.id,
+      required: true,
+      completed: true,
+      owner: definition.defaultOwner,
+      notes: "",
+      updatedAt: "2026-01-07",
+    })),
+    readyMarkedAt: null,
+    submission: null,
+  }
 }
 
 export function createComplianceDocumentFixture(
