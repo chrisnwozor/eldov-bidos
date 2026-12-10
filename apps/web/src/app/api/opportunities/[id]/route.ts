@@ -1,0 +1,53 @@
+import { getDatabase } from "@/lib/db/client"
+import {
+  deleteOpportunityResponse,
+  getOpportunityResponse,
+  updateOpportunityResponse,
+} from "@/lib/api/opportunities"
+import { internalErrorResponse } from "@/lib/api/responses"
+
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+
+type RouteContext = {
+  params: Promise<{ id: string }>
+}
+
+export async function GET(
+  _request: Request,
+  context: RouteContext
+): Promise<Response> {
+  try {
+    const { id } = await context.params
+
+    return await getOpportunityResponse(getDatabase(), id)
+  } catch {
+    return internalErrorResponse()
+  }
+}
+
+export async function PUT(
+  request: Request,
+  context: RouteContext
+): Promise<Response> {
+  try {
+    const { id } = await context.params
+
+    return await updateOpportunityResponse(getDatabase(), id, request)
+  } catch {
+    return internalErrorResponse()
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: RouteContext
+): Promise<Response> {
+  try {
+    const { id } = await context.params
+
+    return await deleteOpportunityResponse(getDatabase(), id)
+  } catch {
+    return internalErrorResponse()
+  }
+}

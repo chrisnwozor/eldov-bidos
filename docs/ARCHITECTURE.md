@@ -14,8 +14,8 @@ is an interactive prototype, not a production system.
   `OpportunityRepository` and `ComplianceDocumentRepository` contracts plus
   snapshot subscriptions for React.
 - Active backend: `apps/web/src/lib/data/active-repository.ts` selects the
-  localStorage implementation. It is the single file to change when an HTTP
-  implementation exists.
+  localStorage implementation by default, or the HTTP repository when
+  `NEXT_PUBLIC_DATA_SOURCE=api`. It is the only backend swap point.
 - Demo persistence: `apps/web/src/lib/demo-opportunity-store.ts` and
   `apps/web/src/lib/demo-compliance-store.ts` write to browser `localStorage`.
 - Seed data: `apps/web/src/lib/mock-data.ts` holds the demo tender records and
@@ -27,10 +27,15 @@ is an interactive prototype, not a production system.
   variables in `apps/web/src/lib/env.ts`; see `apps/web/.env.example`.
 - File workflows: metadata-only local file selections and one bundled public
   demo tender image.
-- Tests: Vitest + React Testing Library under `apps/web/src`.
-- Backend: no production API, database, authentication, private storage, cloud
-  infrastructure, container definitions or CI/CD pipelines exist in this
-  repository.
+- Database: PostgreSQL through Drizzle ORM and node-postgres (`pg`), with
+  versioned SQL migrations in `apps/web/drizzle/`.
+- API: Next.js App Router route handlers under `apps/web/src/app/api`. They are
+  unauthenticated. Authentication is NOT BUILT.
+- Tests: Vitest + React Testing Library under `apps/web/src`, plus PGlite
+  (in-process Postgres) for the migrations, database repository and API handlers.
+- Still absent: authentication, authorization, private storage, cloud
+  infrastructure, container definitions and CI/CD pipelines. The project owner
+  manages containers, CI/CD and Terraform separately.
 
 ## Current Data Flow
 
@@ -45,6 +50,91 @@ flowchart LR
   UI --> Rules[Pure domain rules]
   Contract --> Seed[mock-data.ts seed records]
   UI --> PublicDemoDoc[public demo tender image]
+```
+
+## PostgreSQL Data Layer (Build Status: Built)
+
+> **Authentication is NOT BUILT.** Every API route is unauthenticated. Do not
+> expose this API outside a trusted development or staging network.
+
+The shared backend is built inside the same Next.js app:
+
+- Schema: `apps/web/src/lib/db/schema.ts`.
+- Connection: `apps/web/src/lib/db/client.ts` reads the server-only
+  `DATABASE_URL`. `DATABASE_SSL=true` turns on TLS for Azure Database for
+  PostgreSQL. Certificates are verified by default; load a private CA with
+  `NODE_EXTRA_CA_CERTS` rather than disabling verification. No `NEXT_PUBLIC_*`
+  variable ever holds the connection string.
+- Repository functions: `apps/web/src/lib/db/repository.ts`.
+- API contracts and handlers: `apps/web/src/lib/api/` and
+  `apps/web/src/app/api/`.
+- HTTP data repository: `apps/web/src/lib/data/http-repository.ts` implements the
+  existing `OpportunityRepository` and `ComplianceDocumentRepository` contracts.
+  Screens and hooks do not change when API mode is selected.
+- Seed: `npm run db:seed --workspace=web` inserts the demo records only into empty
+  tables.
+
+### Schema choice: normal columns plus JSONB
+
+Fields that the product filters, sorts or reports on are normal columns with
+indexes: opportunity id, title, stage, deadline, owner, status, readiness and the
+server-owned created/updated timestamps. Compliance documents keep document type,
+expiry date and status as normal columns as well.
+
+The nested workflow documents are JSONB columns on the opportunity row: intake
+review, compliance review, assessment (items, decision, tasks) and submission
+(approvals, checklist, recorded receipt).
+
+The trade-off: the app reads and writes each workflow document as one unit, and
+the shapes change often during product work. JSONB keeps a workflow write atomic,
+reduces table count and lets the API replace one document without a wide join.
+The cost is that Postgres cannot enforce the internal shape, cannot cheaply index
+or aggregate most nested fields, and a partial edit rewrites the whole document.
+Zod validates every request body, and the hot top-level fields stay in columns so
+list and deadline queries remain indexed. If nested reporting or concurrent
+partial edits become important, promote tasks and approvals to their own tables
+and keep JSONB for free-form notes.
+
+Server timestamps (`created_at`, `updated_at`) are timestamptz. The domain records
+keep their existing `lastUpdated`, `createdAt` and `issueDate` strings so the UI
+contract does not change.
+
+### Build-time versus runtime
+
+`NEXT_PUBLIC_*` values are inlined into the browser bundle at build time. A
+production image must be built with `NEXT_PUBLIC_DATA_SOURCE=api`; setting that
+variable only when the container starts leaves the bundle on localStorage. The
+server-only variables (`DATABASE_URL`, `DATABASE_SSL`,
+`DATABASE_SSL_REJECT_UNAUTHORIZED`, `RUN_MIGRATIONS_ON_START`) are read at
+runtime.
+
+### Migrations
+
+- drizzle-kit generates versioned SQL into `apps/web/drizzle/`; the SQL and
+  `meta/` journal are committed.
+- `apps/web/src/instrumentation.ts` runs pending migrations on the Node.js
+  runtime only, when `RUN_MIGRATIONS_ON_START=true`.
+- The runner takes a Postgres advisory lock before it migrates. A second replica
+  waits, then sees the applied journal and skips the finished SQL.
+- `next.config.ts` keeps `output: "standalone"` and `outputFileTracingRoot`, and
+  adds `outputFileTracingIncludes` so the SQL folder ships in the standalone
+  output.
+
+## API Data Flow (API mode)
+
+```mermaid
+flowchart LR
+  User[Bid team user] --> UI[Next.js App Router UI]
+  UI --> Hooks[Data hooks]
+  Hooks --> Contract[Repository contract]
+  Contract --> HttpRepo[HTTP repository]
+  HttpRepo --> Routes[App Router API routes]
+  Routes --> Zod[Zod request validation]
+  Routes --> DbRepo[Drizzle repository functions]
+  DbRepo --> Postgres[(PostgreSQL)]
+  Start[Startup instrumentation] --> Lock[Advisory lock]
+  Lock --> Migrate[Apply SQL migrations]
+  Migrate --> Postgres
 ```
 
 ## Planned Production Architecture
@@ -141,9 +231,9 @@ flowchart TB
 
 ## Current To Planned Migration Notes
 
-- Add the HTTP implementation of `OpportunityRepository` and
-  `ComplianceDocumentRepository`, then switch `active-repository.ts`. Screens and
-  hooks stay unchanged.
+- The HTTP implementations of `OpportunityRepository` and
+  `ComplianceDocumentRepository` exist; `active-repository.ts` selects them with
+  `NEXT_PUBLIC_DATA_SOURCE=api`. Screens and hooks stay unchanged.
 - Move validation and transition rules from the demo stores into shared domain
   modules used by API handlers. The pure modules in `apps/web/src/lib` are the
   first step.
