@@ -1,0 +1,96 @@
+// @vitest-environment node
+
+import { sql } from "drizzle-orm"
+import { migrate } from "drizzle-orm/pglite/migrator"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+
+import { resolveMigrationsFolder } from "@/lib/db/migrations"
+import { createTestDatabase, type TestDatabase } from "@/test/database"
+
+let context: TestDatabase
+
+beforeAll(async () => {
+  context = await createTestDatabase()
+})
+
+afterAll(async () => {
+  await context.client.close()
+})
+
+describe("database migrations", () => {
+  it("creates the business tables", async () => {
+    const result = await context.db.execute<{ table_name: string }>(
+      sql`select table_name from information_schema.tables where table_schema = 'public' order by table_name`
+    )
+    const tableNames = result.rows.map((row) => row.table_name)
+
+    expect(tableNames).toContain("opportunities")
+    expect(tableNames).toContain("compliance_documents")
+  })
+
+  it("uses normal columns for filter fields and JSONB for workflow state", async () => {
+    const result = await context.db.execute<{
+      column_name: string
+      data_type: string
+    }>(
+      sql`select column_name, data_type from information_schema.columns where table_schema = 'public' and table_name = 'opportunities'`
+    )
+    const typesByColumn = new Map(
+      result.rows.map((row) => [row.column_name, row.data_type])
+    )
+
+    expect(typesByColumn.get("title")).toBe("text")
+    expect(typesByColumn.get("stage")).toBe("text")
+    expect(typesByColumn.get("deadline")).toBe("date")
+    expect(typesByColumn.get("owner")).toBe("text")
+    expect(typesByColumn.get("status")).toBe("text")
+    expect(typesByColumn.get("created_at")).toBe("timestamp with time zone")
+    expect(typesByColumn.get("updated_at")).toBe("timestamp with time zone")
+    expect(typesByColumn.get("intake_review")).toBe("jsonb")
+    expect(typesByColumn.get("assessment")).toBe("jsonb")
+    expect(typesByColumn.get("submission")).toBe("jsonb")
+  })
+
+  it("stores an expiry date and a status on compliance documents", async () => {
+    const result = await context.db.execute<{
+      column_name: string
+      data_type: string
+    }>(
+      sql`select column_name, data_type from information_schema.columns where table_schema = 'public' and table_name = 'compliance_documents'`
+    )
+    const typesByColumn = new Map(
+      result.rows.map((row) => [row.column_name, row.data_type])
+    )
+
+    expect(typesByColumn.get("expiry_date")).toBe("date")
+    expect(typesByColumn.get("status")).toBe("text")
+  })
+
+  it("records applied migrations in the drizzle journal", async () => {
+    const result = await context.db.execute<{ count: number }>(
+      sql`select count(*)::int as count from drizzle.__drizzle_migrations`
+    )
+
+    expect(result.rows[0]?.count).toBeGreaterThan(0)
+  })
+
+  it("is idempotent when it runs again", async () => {
+    const before = await context.db.execute<{ count: number }>(
+      sql`select count(*)::int as count from drizzle.__drizzle_migrations`
+    )
+
+    await migrate(context.pgliteDb, {
+      migrationsFolder: context.migrationsFolder,
+    })
+
+    const after = await context.db.execute<{ count: number }>(
+      sql`select count(*)::int as count from drizzle.__drizzle_migrations`
+    )
+
+    expect(after.rows[0]?.count).toBe(before.rows[0]?.count)
+  })
+
+  it("finds the generated SQL folder from the app root", () => {
+    expect(resolveMigrationsFolder()).toContain("drizzle")
+  })
+})
