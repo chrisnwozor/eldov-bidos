@@ -81,6 +81,15 @@ resource "azurerm_container_app" "web" {
     name  = "database-url"
     value = azurerm_key_vault_secret.database_url.value
   }
+  secret {
+    name  = "auth-secret"
+    value = azurerm_key_vault_secret.auth_secret.value
+  }
+
+  secret {
+    name  = "google-client-secret"
+    value = azurerm_key_vault_secret.google_client_secret.value
+  }
 
   ingress {
     external_enabled = true
@@ -115,6 +124,30 @@ resource "azurerm_container_app" "web" {
       env {
         name  = "RUN_MIGRATIONS_ON_START"
         value = "true"
+      }
+      env {
+        name        = "AUTH_SECRET"
+        secret_name = "auth-secret"
+      }
+
+      env {
+        name        = "AUTH_GOOGLE_SECRET"
+        secret_name = "google-client-secret"
+      }
+
+      env {
+        name  = "AUTH_GOOGLE_ID"
+        value = var.google_client_id
+      }
+
+      env {
+        name  = "AUTH_TRUST_HOST"
+        value = "true"
+      }
+
+      env {
+        name  = "ALLOWED_EMAILS"
+        value = join(",", var.allowed_emails)
       }
     }
   }
@@ -244,4 +277,24 @@ resource "azurerm_key_vault_secret" "database_url" {
   value        = "postgres://eldovadmin:${random_password.db.result}@${azurerm_postgresql_flexible_server.main.fqdn}:5432/${azurerm_postgresql_flexible_server_database.app.name}"
 
   depends_on = [azurerm_role_assignment.me_kv_secrets_officer]
+}
+
+# ---------- Auth ----------
+resource "random_password" "auth_secret" {
+  length  = 48
+  special = false
+}
+
+resource "azurerm_key_vault_secret" "auth_secret" {
+  name         = "auth-secret"
+  key_vault_id = azurerm_key_vault.main.id
+  value        = random_password.auth_secret.result
+  depends_on   = [azurerm_role_assignment.me_kv_secrets_officer]
+}
+
+resource "azurerm_key_vault_secret" "google_client_secret" {
+  name         = "google-client-secret"
+  key_vault_id = azurerm_key_vault.main.id
+  value        = var.google_client_secret
+  depends_on   = [azurerm_role_assignment.me_kv_secrets_officer]
 }

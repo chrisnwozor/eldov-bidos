@@ -51,3 +51,19 @@ variable "admin_ip_address" {
   description = "Your public IP, allowed through the database firewall"
   type        = string
 }
+
+variable "google_client_id" {
+  description = "Google OAuth client ID"
+  type        = string
+}
+
+variable "google_client_secret" {
+  description = "Google OAuth client secret"
+  type        = string
+  sensitive   = true
+}
+
+variable "allowed_emails" {
+  description = "Google accounts allowed to sign in"
+  type        = list(string)
+}
