@@ -29,3 +29,7 @@ output "azure_subscription_id" {
 output "alert_sender_address" {
   value = "DoNotReply@${azurerm_email_communication_service_domain.azure.mail_from_sender_domain}"
 }
+
+output "function_app_name" {
+  value = azurerm_function_app_flex_consumption.alerts.name
+}
