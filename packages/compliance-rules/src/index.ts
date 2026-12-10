@@ -1,8 +1,8 @@
 /**
  * Pure compliance document expiry rules.
  *
- * No React, browser or storage imports: this module can run in a component,
- * a test, a scheduled Azure Function, or a server job.
+ * No React, browser, storage or cloud imports: this package is shared by the
+ * Next.js app and the Azure Functions expiry alert job.
  */
 
 export const complianceDocumentStatuses = [
@@ -220,6 +220,7 @@ export function countDocumentsNeedingExpiryAttention(
   today = new Date()
 ) {
   return documents.filter(
-    (document) => document.fileName !== null && getDocumentExpiryBucket(document, today) !== null
+    (document) =>
+      document.fileName !== null && getDocumentExpiryBucket(document, today) !== null
   ).length
 }

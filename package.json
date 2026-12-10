@@ -8,9 +8,17 @@
   ],
   "scripts": {
     "dev": "npm run dev --workspace=web",
-    "build": "npm run build --workspace=web",
-    "lint": "npm run lint --workspace=web",
+    "build": "npm run build --workspace=compliance-rules && npm run build --workspace=web && npm run build --workspace=alerts",
+    "lint": "npm run lint --workspaces --if-present",
     "start": "npm run start --workspace=web",
-    "test": "npm run test --workspace=web"
+    "test": "npm run build --workspace=compliance-rules && npm run test --workspaces --if-present",
+    "typecheck": "npm run build --workspace=compliance-rules && npm run typecheck --workspaces --if-present",
+    "postinstall": "npm run build --workspace=compliance-rules"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "eslint": "^9",
+    "typescript": "^5",
+    "typescript-eslint": "^8.75.0"
   }
 }

@@ -20,6 +20,14 @@ coverage/
 test-results/
 playwright-report/
 
+# Workspace build output
+packages/compliance-rules/dist/
+apps/alerts/dist/
+apps/alerts/dist-package/
+
+# Azure Functions local settings (secrets)
+apps/alerts/local.settings.json
+
 # Terraform
 **/.terraform/
 *.tfstate
