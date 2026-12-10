@@ -1,0 +1,37 @@
+import type { ReactNode } from "react"
+import { redirect } from "next/navigation"
+
+import { auth } from "@/auth"
+import { AppShell } from "@/components/layout/app-shell"
+import { getAllowedEmails, isEmailAllowed } from "@/lib/auth/allow-list"
+
+// Every page in this group renders per request: the shell shows the signed-in
+// user and the proxy already rejects anonymous requests.
+export const dynamic = "force-dynamic"
+
+export default async function AppLayout({
+  children,
+}: {
+  children: ReactNode
+}) {
+  const session = await auth()
+  const email = session?.user?.email ?? null
+
+  // Defense in depth: proxy.ts blocks anonymous requests, and this layout
+  // checks the session and the allow-list again before rendering any page.
+  if (!email || !isEmailAllowed(email, getAllowedEmails())) {
+    redirect("/sign-in")
+  }
+
+  return (
+    <AppShell
+      user={{
+        name: session?.user?.name ?? null,
+        email,
+        image: session?.user?.image ?? null,
+      }}
+    >
+      {children}
+    </AppShell>
+  )
+}
