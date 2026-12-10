@@ -16,6 +16,7 @@ export default async function AppLayout({
 }) {
   const session = await auth()
   const email = session?.user?.email ?? null
+  const supportEmail = process.env.SUPPORT_EMAIL?.trim() ?? ""
 
   // Defense in depth: proxy.ts blocks anonymous requests, and this layout
   // checks the session and the allow-list again before rendering any page.
@@ -30,6 +31,7 @@ export default async function AppLayout({
         email,
         image: session?.user?.image ?? null,
       }}
+      supportEmail={supportEmail.length > 0 ? supportEmail : null}
     >
       {children}
     </AppShell>

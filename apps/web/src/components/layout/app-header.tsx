@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BellIcon, SearchIcon } from "lucide-react";
 
-import { getNavigationItem } from "@/lib/navigation";
+import { getPageTitle } from "@/lib/navigation";
 import type { SignedInUser } from "@/lib/auth/user";
 import { UserMenu } from "@/components/layout/user-menu";
 import {
@@ -19,9 +19,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
-export function AppHeader({ user }: { user: SignedInUser }) {
+type AppHeaderProps = {
+  user: SignedInUser;
+  supportEmail: string | null;
+};
+
+export function AppHeader({ user, supportEmail }: AppHeaderProps) {
   const pathname = usePathname();
-  const currentItem = getNavigationItem(pathname);
+  const pageTitle = getPageTitle(pathname);
 
   return (
     <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 px-4 shadow-sm backdrop-blur supports-backdrop-filter:bg-white/85 sm:px-6 lg:px-8">
@@ -45,7 +50,7 @@ export function AppHeader({ user }: { user: SignedInUser }) {
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
                   <BreadcrumbPage className="text-zinc-900">
-                    {currentItem.title}
+                    {pageTitle}
                   </BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
@@ -80,7 +85,7 @@ export function AppHeader({ user }: { user: SignedInUser }) {
             <BellIcon aria-hidden="true" />
             <span className="absolute right-2 top-2 size-1.5 rounded-full bg-red-600" />
           </Button>
-          <UserMenu user={user} />
+          <UserMenu user={user} supportEmail={supportEmail} />
         </div>
       </div>
     </header>

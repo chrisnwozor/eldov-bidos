@@ -11,13 +11,13 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { SignedInUser } from "@/lib/auth/user"
 
-export function AppShell({
-  children,
-  user,
-}: {
+type AppShellProps = {
   children: ReactNode
   user: SignedInUser
-}) {
+  supportEmail: string | null
+}
+
+export function AppShell({ children, user, supportEmail }: AppShellProps) {
   return (
     <TooltipProvider>
       <SidebarProvider
@@ -32,7 +32,7 @@ export function AppShell({
       >
         <AppSidebar />
         <SidebarInset className="min-h-svh min-w-0 bg-zinc-100">
-          <AppHeader user={user} />
+          <AppHeader user={user} supportEmail={supportEmail} />
           <div className="flex min-w-0 flex-1 flex-col px-4 py-4 sm:px-6 lg:px-8">
             {children}
           </div>

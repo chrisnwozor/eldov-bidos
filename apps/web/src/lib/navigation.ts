@@ -83,6 +83,15 @@ export function getNavigationItem(pathname: string) {
   )
 }
 
+// Account pages live in the app shell but are not sidebar destinations.
+const supplementalPageTitles: Record<string, string> = {
+  "/profile": "Profile",
+}
+
+export function getPageTitle(pathname: string) {
+  return supplementalPageTitles[pathname] ?? getNavigationItem(pathname).title
+}
+
 export const sectionNavigationItems = navigationItems.filter(
   (item) => item.href !== "/"
 )
