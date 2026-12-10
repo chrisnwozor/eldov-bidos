@@ -2,10 +2,12 @@
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 
-# Copy only the package files first, so Docker can cache the install step
+# Copy every workspace's package.json first, so Docker can cache the install step
 COPY package.json package-lock.json ./
 COPY apps/web/package.json ./apps/web/
-RUN npm ci
+COPY apps/alerts/package.json ./apps/alerts/
+COPY packages/compliance-rules/package.json ./packages/compliance-rules/
+RUN npm ci --ignore-scripts
 
 # Now copy the rest of the code and build
 COPY . .
@@ -17,7 +19,7 @@ ENV NEXT_PUBLIC_APP_ENV=$NEXT_PUBLIC_APP_ENV \
     NEXT_PUBLIC_DATA_SOURCE=$NEXT_PUBLIC_DATA_SOURCE \
     NEXT_TELEMETRY_DISABLED=1
 
-RUN npm run build
+RUN npm run build --workspace=compliance-rules && npm run build --workspace=web
 
 # ---------- Stage 2: run ----------
 FROM node:22-bookworm-slim AS runner
