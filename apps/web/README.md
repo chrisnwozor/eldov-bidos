@@ -41,7 +41,10 @@ The API, repositories and migrations are built. Authentication is not: the API
 is unauthenticated, so use it only in a trusted development or staging network.
 
 1. Create a PostgreSQL database and copy the connection string. Azure Database
-   for PostgreSQL works too; set `DATABASE_SSL=true` there.
+   for PostgreSQL works too; set `DATABASE_SSL=true` there. Certificate
+   verification stays on by default. If your server uses a private CA, load the
+   CA with `NODE_EXTRA_CA_CERTS`; use
+   `DATABASE_SSL_REJECT_UNAUTHORIZED=false` only as a last resort.
 2. Configure `apps/web/.env.local`:
 
    ```bash
@@ -50,6 +53,9 @@ is unauthenticated, so use it only in a trusted development or staging network.
    RUN_MIGRATIONS_ON_START=true
    NEXT_PUBLIC_DATA_SOURCE=api
    ```
+
+   Rebuild after changing a `NEXT_PUBLIC_*` value. Production images must be
+   built with `NEXT_PUBLIC_DATA_SOURCE=api` to ship the HTTP repository.
 
 3. Start the app. Startup migrations run under a Postgres advisory lock, so
    two replicas cannot migrate at the same time:
@@ -108,10 +114,17 @@ cp apps/web/.env.example apps/web/.env.local
 | `NEXT_PUBLIC_API_BASE_URL` | empty | Base URL for the API. Empty means the same origin. |
 | `DATABASE_URL` | none | Server-only PostgreSQL connection string. Required for API mode, migrations and seeding. |
 | `DATABASE_SSL` | `false` | Set `true` for Azure Database for PostgreSQL, which requires SSL. |
+| `DATABASE_SSL_REJECT_UNAUTHORIZED` | `true` | Verify the server certificate when SSL is on. Prefer `NODE_EXTRA_CA_CERTS` over setting this to `false`. |
 | `RUN_MIGRATIONS_ON_START` | `false` | Apply pending SQL migrations when the server starts. |
 
 Never put secrets in `NEXT_PUBLIC_*` variables. They are visible in the browser.
 `DATABASE_URL` belongs only in the server environment.
+
+**Build-time values:** Next.js replaces `NEXT_PUBLIC_*` values during the build.
+Set `NEXT_PUBLIC_DATA_SOURCE=api` (and `NEXT_PUBLIC_API_BASE_URL` if used) in the
+build environment, such as CI or the image build. Setting it only when the
+container starts does not change the browser bundle. The server-only variables
+(`DATABASE_URL`, `DATABASE_SSL`, `RUN_MIGRATIONS_ON_START`) are read at runtime.
 
 ## Scripts
 
@@ -208,6 +221,8 @@ Coverage includes:
 - SQL migrations against in-process Postgres (PGlite), including idempotency
 - database repository CRUD, JSONB round trips, archive/restore and expiry status columns
 - API handler status codes: 200/201, 204, 400 validation, 404 and 409, plus health 200/503
+- HTTP repository behavior with mocked fetch: snapshot identity, cold-cache
+  update, PUT-to-POST fallback, workflow writes and tender re-upload preservation
 
 ## Demo-only vs real
 

@@ -62,7 +62,9 @@ The shared backend is built inside the same Next.js app:
 - Schema: `apps/web/src/lib/db/schema.ts`.
 - Connection: `apps/web/src/lib/db/client.ts` reads the server-only
   `DATABASE_URL`. `DATABASE_SSL=true` turns on TLS for Azure Database for
-  PostgreSQL. No `NEXT_PUBLIC_*` variable ever holds the connection string.
+  PostgreSQL. Certificates are verified by default; load a private CA with
+  `NODE_EXTRA_CA_CERTS` rather than disabling verification. No `NEXT_PUBLIC_*`
+  variable ever holds the connection string.
 - Repository functions: `apps/web/src/lib/db/repository.ts`.
 - API contracts and handlers: `apps/web/src/lib/api/` and
   `apps/web/src/app/api/`.
@@ -96,6 +98,15 @@ and keep JSONB for free-form notes.
 Server timestamps (`created_at`, `updated_at`) are timestamptz. The domain records
 keep their existing `lastUpdated`, `createdAt` and `issueDate` strings so the UI
 contract does not change.
+
+### Build-time versus runtime
+
+`NEXT_PUBLIC_*` values are inlined into the browser bundle at build time. A
+production image must be built with `NEXT_PUBLIC_DATA_SOURCE=api`; setting that
+variable only when the container starts leaves the bundle on localStorage. The
+server-only variables (`DATABASE_URL`, `DATABASE_SSL`,
+`DATABASE_SSL_REJECT_UNAUTHORIZED`, `RUN_MIGRATIONS_ON_START`) are read at
+runtime.
 
 ### Migrations
 

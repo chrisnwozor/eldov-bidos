@@ -103,9 +103,13 @@ production release because authentication is missing.
 - HTTP repository: `apps/web/src/lib/data/http-repository.ts` implements the existing
   contracts. `active-repository.ts` selects it when `NEXT_PUBLIC_DATA_SOURCE=api`.
   The localStorage demo remains the default.
-- Seed: `npm run db:seed --workspace=web` inserts demo data only into empty tables.
+- Seed: `npm run db:seed --workspace=web` inserts demo data only into empty
+  tables. Both tables are written in one transaction.
 - Tests: PGlite suites cover migrations, the database repository and every API
-  handler, including validation errors, 404s, 409s and health 200/503.
+  handler, including validation errors, 404s, 409s and health 200/503. A mocked
+  fetch suite covers the HTTP repository: snapshot identity, create, update,
+  cold-cache update with the PUT-to-POST fallback, workflow writes, tender
+  re-upload preservation and delete.
 
 **Authentication is NOT BUILT.** Every API route is unauthenticated. There are no
 users, roles, sessions or organization isolation. The API must stay on a trusted
@@ -223,7 +227,7 @@ network until authentication and authorization exist.
 - Root command: `npm test`.
 - Web commands: `npm run test --workspace=web`,
   `npm run test:watch --workspace=web`.
-- Current result: 78 passing tests across 12 files.
+- Current result: 90 passing tests across 13 files.
 - Covered: localStorage parsing/hydration/validation, repository hydration,
   writes and corrupt-storage recovery, generated intake reviews for manual
   opportunities, opportunity stage transitions, document expiry status and buckets,
@@ -234,6 +238,10 @@ network until authentication and authorization exist.
   types, opportunity JSONB round trips, archive/restore, duplicate ids, compliance
   create/update/clear and status snapshots, API 201/200/204/400/404/409 paths,
   malformed JSON, workflow id mismatches and health 200/503.
+- API-mode client coverage (mocked fetch): stable server snapshots, list/load,
+  create, update with nested workflow preservation, cold-cache read before PUT,
+  404 PUT-to-POST fallback, decision writes, tender re-upload preservation,
+  delete and compliance load/create/update/delete/error states.
 - Not covered yet: full page rendering with the router, browser end-to-end
   flows, accessibility scans and Playwright tests.
 
