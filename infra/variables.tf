@@ -67,3 +67,8 @@ variable "allowed_emails" {
   description = "Google accounts allowed to sign in"
   type        = list(string)
 }
+
+variable "app_public_url" {
+  description = "Public HTTPS URL of the app, used by Auth.js"
+  type        = string
+}

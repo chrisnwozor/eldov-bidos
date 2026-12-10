@@ -149,6 +149,10 @@ resource "azurerm_container_app" "web" {
         name  = "ALLOWED_EMAILS"
         value = join(",", var.allowed_emails)
       }
+      env {
+        name  = "AUTH_URL"
+        value = var.app_public_url
+      }
     }
   }
 
