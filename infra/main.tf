@@ -343,3 +343,78 @@ resource "azurerm_key_vault_secret" "acs_connection_string" {
   value        = azurerm_communication_service.main.primary_connection_string
   depends_on   = [azurerm_role_assignment.me_kv_secrets_officer]
 }
+
+# ---------- Alerts Function (Flex Consumption) ----------
+resource "azurerm_storage_account" "functions" {
+  name                            = "st${var.project}fn${var.unique_suffix}"
+  resource_group_name             = azurerm_resource_group.main.name
+  location                        = azurerm_resource_group.main.location
+  account_tier                    = "Standard"
+  account_replication_type        = "LRS"
+  min_tls_version                 = "TLS1_2"
+  allow_nested_items_to_be_public = false
+  tags                            = local.tags
+}
+
+resource "azurerm_storage_container" "function_package" {
+  name                  = "function-package"
+  storage_account_id    = azurerm_storage_account.functions.id
+  container_access_type = "private"
+}
+
+resource "azurerm_application_insights" "alerts" {
+  name                = "appi-${local.name_suffix}-alerts"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  workspace_id        = azurerm_log_analytics_workspace.main.id
+  application_type    = "Node.JS"
+  tags                = local.tags
+}
+
+resource "azurerm_service_plan" "functions" {
+  name                = "asp-${local.name_suffix}-functions"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  os_type             = "Linux"
+  sku_name            = "FC1"
+  tags                = local.tags
+}
+
+resource "azurerm_function_app_flex_consumption" "alerts" {
+  name                = "func-${local.name_suffix}-${var.unique_suffix}"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  service_plan_id     = azurerm_service_plan.functions.id
+
+  storage_container_type      = "blobContainer"
+  storage_container_endpoint  = "${azurerm_storage_account.functions.primary_blob_endpoint}${azurerm_storage_container.function_package.name}"
+  storage_authentication_type = "StorageAccountConnectionString"
+  storage_access_key          = azurerm_storage_account.functions.primary_access_key
+
+  runtime_name           = "node"
+  runtime_version        = "22"
+  maximum_instance_count = 40
+  instance_memory_in_mb  = 512
+  tags                   = local.tags
+
+  site_config {
+    application_insights_connection_string = azurerm_application_insights.alerts.connection_string
+  }
+
+  app_settings = {
+    DATABASE_URL          = azurerm_key_vault_secret.database_url.value
+    DATABASE_SSL          = "true"
+    ACS_CONNECTION_STRING = azurerm_key_vault_secret.acs_connection_string.value
+    ALERT_SENDER_ADDRESS  = "DoNotReply@${azurerm_email_communication_service_domain.azure.mail_from_sender_domain}"
+    ALERT_RECIPIENTS      = join(",", var.allowed_emails)
+    APP_URL               = var.app_public_url
+    ALERT_SCHEDULE        = "0 0 12 * * *"
+  }
+}
+
+# GitHub Actions can deploy code to this function app only
+resource "azurerm_role_assignment" "github_function_contributor" {
+  scope                = azurerm_function_app_flex_consumption.alerts.id
+  role_definition_name = "Contributor"
+  principal_id         = azurerm_user_assigned_identity.github_deploy.principal_id
+}
