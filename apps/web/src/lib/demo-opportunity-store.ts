@@ -26,6 +26,22 @@ import {
 } from "@/lib/assessment-scoring"
 import { createIntakeReviewForOpportunity } from "@/lib/intake-review-defaults"
 import {
+  assessmentItemStatuses,
+  assessmentRiskLevels,
+  bidTaskDepartments,
+  bidTaskPriorities,
+  bidTaskStatuses,
+  managementDecisionStatuses,
+} from "@/lib/opportunity-options"
+import type {
+  AssessmentItemStatus,
+  AssessmentRiskLevel,
+  BidTaskDepartment,
+  BidTaskPriority,
+  BidTaskStatus,
+  ManagementDecisionStatus,
+} from "@/lib/opportunity-options"
+import {
   getOpportunityStageTransition,
   managementDecisionOutcomes,
   type ManagementDecisionOutcome,
@@ -65,62 +81,22 @@ export type {
 export const demoOpportunityStoreKey =
   "eldov-bidos-demo-opportunity-store-v1"
 
-export const assessmentRiskLevels = [
-  "Low",
-  "Medium",
-  "High",
-  "Critical",
-] as const
-
-export type AssessmentRiskLevel = (typeof assessmentRiskLevels)[number]
-
-export const assessmentItemStatuses = [
-  "Not Started",
-  "In Progress",
-  "Completed",
-] as const
-
-export type AssessmentItemStatus = (typeof assessmentItemStatuses)[number]
-
-export const managementDecisionStatuses = [
-  "Undecided",
-  "Pursue",
-  "Hold",
-  "Decline",
-] as const
-
-export type ManagementDecisionStatus =
-  (typeof managementDecisionStatuses)[number]
-
-export const bidTaskStatuses = [
-  "Not Started",
-  "In Progress",
-  "Blocked",
-  "Completed",
-] as const
-
-export type BidTaskStatus = (typeof bidTaskStatuses)[number]
-
-export const bidTaskPriorities = [
-  "Low",
-  "Medium",
-  "High",
-  "Critical",
-] as const
-
-export type BidTaskPriority = (typeof bidTaskPriorities)[number]
-
-export const bidTaskDepartments = [
-  "Procurement",
-  "Technical",
-  "Finance",
-  "Legal",
-  "Executive",
-  "Operations",
-  "Supply Chain",
-] as const
-
-export type BidTaskDepartment = (typeof bidTaskDepartments)[number]
+export {
+  assessmentItemStatuses,
+  assessmentRiskLevels,
+  bidTaskDepartments,
+  bidTaskPriorities,
+  bidTaskStatuses,
+  managementDecisionStatuses,
+} from "@/lib/opportunity-options"
+export type {
+  AssessmentItemStatus,
+  AssessmentRiskLevel,
+  BidTaskDepartment,
+  BidTaskPriority,
+  BidTaskStatus,
+  ManagementDecisionStatus,
+} from "@/lib/opportunity-options"
 
 export type OpportunityAssessmentItem = {
   categoryId: AssessmentCategoryId
