@@ -149,11 +149,22 @@ resource "azurerm_container_app" "web" {
         name  = "ALLOWED_EMAILS"
         value = join(",", var.allowed_emails)
       }
+      env {
+        name  = "AUTH_URL"
+        value = var.app_public_url
+      }
     }
   }
 
   lifecycle {
-    ignore_changes = [template[0].container[0].image]
+    ignore_changes = [
+      template[0].container[0].image,
+      ingress[0].transport,
+      ingress[0].traffic_weight,
+      template[0].http_scale_rule,
+      template[0].cooldown_period_in_seconds,
+      template[0].polling_interval_in_seconds,
+    ]
   }
 
   depends_on = [
@@ -296,5 +307,39 @@ resource "azurerm_key_vault_secret" "google_client_secret" {
   name         = "google-client-secret"
   key_vault_id = azurerm_key_vault.main.id
   value        = var.google_client_secret
+  depends_on   = [azurerm_role_assignment.me_kv_secrets_officer]
+}
+
+# ---------- Email (Azure Communication Services) ----------
+resource "azurerm_email_communication_service" "main" {
+  name                = "ecs-${local.name_suffix}-${var.unique_suffix}"
+  resource_group_name = azurerm_resource_group.main.name
+  data_location       = "United States"
+  tags                = local.tags
+}
+
+resource "azurerm_email_communication_service_domain" "azure" {
+  name              = "AzureManagedDomain"
+  email_service_id  = azurerm_email_communication_service.main.id
+  domain_management = "AzureManaged"
+  tags              = local.tags
+}
+
+resource "azurerm_communication_service" "main" {
+  name                = "acs-${local.name_suffix}-${var.unique_suffix}"
+  resource_group_name = azurerm_resource_group.main.name
+  data_location       = "United States"
+  tags                = local.tags
+}
+
+resource "azurerm_communication_service_email_domain_association" "main" {
+  communication_service_id = azurerm_communication_service.main.id
+  email_service_domain_id  = azurerm_email_communication_service_domain.azure.id
+}
+
+resource "azurerm_key_vault_secret" "acs_connection_string" {
+  name         = "acs-connection-string"
+  key_vault_id = azurerm_key_vault.main.id
+  value        = azurerm_communication_service.main.primary_connection_string
   depends_on   = [azurerm_role_assignment.me_kv_secrets_officer]
 }
