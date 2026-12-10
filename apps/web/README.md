@@ -57,6 +57,9 @@ requires a signed-in Google account on the allow-list. See
    NEXT_PUBLIC_DATA_SOURCE=api
    ```
 
+   Also add the Auth.js values from [Authentication](#authentication), or the
+   app will show the sign-in page without a working Google client.
+
    Rebuild after changing a `NEXT_PUBLIC_*` value. Production images must be
    built with `NEXT_PUBLIC_DATA_SOURCE=api` to ship the HTTP repository.
 
@@ -302,6 +305,7 @@ Coverage includes:
 - email allow-list parsing and matching, including empty lists and case differences
 - proxy request policy: page redirects, API 401s and the public exceptions
 - route-level 401s on every protected API handler and the public health check
+- signed-in header user menu: name, email, avatar source and sign-out
 
 ## Demo-only vs real
 

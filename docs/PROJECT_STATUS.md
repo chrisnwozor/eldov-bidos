@@ -92,7 +92,8 @@ infrastructure separately.
 ## Milestone 2 Outcome: Shared PostgreSQL Backend
 
 Milestone 2 (shared backend foundation) is built for the API scope. It is not a
-production release because authentication is missing.
+production release because authorization is an email allow-list only and there
+are no roles.
 
 - Database layer: Drizzle ORM with node-postgres. `opportunities` and
   `compliance_documents` use normal columns for id, title, stage, deadline, owner,
@@ -271,7 +272,7 @@ tenant isolation are still NOT BUILT.
 - Root command: `npm test`.
 - Web commands: `npm run test --workspace=web`,
   `npm run test:watch --workspace=web`.
-- Current result: 126 passing tests across 16 files.
+- Current result: 129 passing tests across 17 files.
 - Covered: localStorage parsing/hydration/validation, repository hydration,
   writes and corrupt-storage recovery, generated intake reviews for manual
   opportunities, opportunity stage transitions, document expiry status and buckets,
@@ -287,8 +288,11 @@ tenant isolation are still NOT BUILT.
   404 PUT-to-POST fallback, decision writes, tender re-upload preservation,
   delete and compliance load/create/update/delete/error states.
 - Authentication coverage: allow-list parsing and matching (allowed, denied,
-  empty list, case differences), proxy request policy, 401 on every protected
-  API handler without a valid session, and the public health endpoint.
+  empty list, case differences), the full Google sign-in rule, proxy request
+  policy, 401 on every protected API handler without a valid session, and the
+  public health endpoint.
+- Header coverage: the user menu shows the signed-in name, email and Google
+  avatar source, falls back to the email and initials, and calls sign-out.
 - Not covered yet: full page rendering with the router, browser end-to-end
   flows, accessibility scans and Playwright tests.
 
