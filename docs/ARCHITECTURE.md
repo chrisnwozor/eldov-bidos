@@ -7,7 +7,9 @@ is an interactive prototype, not a production system.
 
 - Frontend: Next.js App Router under `apps/web/src/app`.
 - Workspace: root `package.json` uses npm workspaces for `apps/*` and
-  `packages/*`; only `apps/web` is active.
+  `packages/*`. Active workspaces: `apps/web` (Next.js app), `apps/alerts`
+  (Azure Functions expiry alerts) and `packages/compliance-rules` (shared pure
+  expiry rules).
 - UI system: Tailwind CSS, shadcn/ui-style components, lucide-react icons and
   repository-specific Eldov visual conventions.
 - Data access: `apps/web/src/lib/data/repository.ts` defines async
@@ -20,9 +22,11 @@ is an interactive prototype, not a production system.
   `apps/web/src/lib/demo-compliance-store.ts` write to browser `localStorage`.
 - Seed data: `apps/web/src/lib/mock-data.ts` holds the demo tender records and
   the bundled Rivers State intake review.
-- Pure domain rules: assessment scoring, compliance expiry, compliance
-  matching, stage transitions and submission readiness are plain TypeScript
-  modules with no React or browser imports.
+- Pure domain rules: assessment scoring, compliance matching, stage
+  transitions and submission readiness are plain TypeScript modules with no
+  React or browser imports. Compliance expiry rules live in the shared
+  `packages/compliance-rules` workspace package, used by `apps/web` and
+  `apps/alerts`.
 - Configuration: public runtime values come from validated environment
   variables in `apps/web/src/lib/env.ts`; see `apps/web/.env.example`.
 - File workflows: metadata-only local file selections and one bundled public
@@ -33,7 +37,9 @@ is an interactive prototype, not a production system.
   and an email allow-list. `apps/web/src/proxy.ts` intercepts every request and
   `apps/web/src/auth.ts` holds the provider and allow-list `signIn` callback.
 - Tests: Vitest + React Testing Library under `apps/web/src`, plus PGlite
-  (in-process Postgres) for the migrations, database repository and API handlers.
+  (in-process Postgres) for the migrations, database repository and API
+  handlers. `apps/alerts` and `packages/compliance-rules` have their own Vitest
+  suites; the alerts database query test also runs on PGlite.
 - Still absent: roles, organization scoping, private storage, cloud
   infrastructure, container definitions and CI/CD pipelines. The project owner
   manages containers, CI/CD and Terraform separately.
@@ -140,6 +146,54 @@ read at runtime.
   adds `outputFileTracingIncludes` so the SQL folder ships in the standalone
   output.
 
+## Compliance Expiry Alerts (Build Status: Built)
+
+`apps/alerts` is an Azure Functions app on the Node.js v4 programming model,
+written in TypeScript. The code, packaging and tests are in this repository.
+No Azure Function App is created by this repository: deployment,
+containerization and Terraform are managed separately by the project owner.
+Azure Functions packaging targets Flex Consumption.
+
+- `dailyExpiryAlert` is a timer trigger. The schedule is the app setting
+  `ALERT_SCHEDULE` (default `0 0 12 * * *` = 12:00 UTC, 07:00 Toronto in
+  winter).
+- `runExpiryAlertNow` is an HTTP POST trigger with `authLevel: "function"`.
+  It runs the same job immediately. The response contains counts and status
+  flags only, never document details or email addresses.
+- The job reads `compliance_documents` with one read-only `select` through
+  `pg`. It does not write and does not run migrations.
+- `packages/compliance-rules` is the single source of truth for the expiry
+  windows. Both apps import it, so the dashboard and the email agree on the
+  expired, 7, 14 and 30 day buckets.
+- Each document with an expiry date goes into exactly one group: expired,
+  within 7 days (0-7), within 14 days (8-14) or within 30 days (15-30).
+  Documents without an expiry date, or further than 30 days away, are not in
+  the email.
+- One summary email goes out through Azure Communication Services Email
+  (`@azure/communication-email`) with an HTML body and a plain-text body. Each
+  document shows its name, type, expiry date and days left, and the message
+  links to `<APP_URL>/compliance`.
+- Settings are validated with Zod. Missing database settings stop the run.
+  Missing ACS, sender or recipient settings fail closed: the job logs a clear
+  error and does not send. Logs never contain the connection string, secrets
+  or full email addresses.
+- `npm run build --workspace=alerts` compiles to `apps/alerts/dist`.
+  `npm run package --workspace=alerts` writes the self-contained deploy folder
+  `apps/alerts/dist-package/` with `host.json`, `package.json`, `dist` and
+  production `node_modules`, including the shared package.
+
+```mermaid
+flowchart LR
+  Timer[Timer dailyExpiryAlert] --> Job[Expiry alert job]
+  Http[POST runExpiryAlertNow] --> Job
+  Job --> Settings[Zod settings]
+  Job --> Read[Read-only SQL]
+  Read --> Postgres[(compliance_documents)]
+  Job --> Rules[compliance-rules]
+  Job --> ACS[Azure Communication Services email]
+  Web[Next.js app] --> Rules
+```
+
 ## API Data Flow (API mode)
 
 ```mermaid
@@ -182,7 +236,9 @@ microservice split.
 - **Azure Key Vault** stores application secrets and certificates. Workloads use
   managed identity; secrets are never committed to source control.
 - **Azure Functions timer trigger** runs scheduled document-expiry checks.
-  **Azure Communication Services** sends the resulting email alerts.
+  The function app code is built in `apps/alerts`; its Azure deployment is
+  planned and managed separately. **Azure Communication Services** sends the
+  resulting email alerts.
 - **Azure AI Document Intelligence** performs OCR on tender documents.
   **Azure OpenAI** produces structured draft tender fields. A human must review
   and confirm extracted values before they become trusted workflow data.
@@ -261,7 +317,9 @@ flowchart TB
 - Convert metadata-only file fields into private Blob-backed document records.
 - Add audit events before AI extraction, so extracted and confirmed values can
   be traced.
-- Move the expiry rules into the scheduled Azure Function. The rules already live
-  in the UI-independent `compliance-expiry.ts` module.
+- The expiry rules now live in the shared, UI-independent
+  `packages/compliance-rules` package and are used by both `apps/web` and
+  `apps/alerts`. The alert function app is packaged but not deployed from this
+  repository.
 - Keep the localStorage workflow available only for explicit demo mode once
   production persistence exists.

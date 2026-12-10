@@ -18,9 +18,13 @@ NOT BUILT. The default data source remains the browser demo store.
 
 ## Current Branch And Repository Structure
 
-Current branch: `feat/google-auth`
+Current branch: `feat/expiry-alerts`
 
-- `apps/web/` - the only active npm workspace app.
+- `apps/web/` - the Next.js application.
+- `apps/alerts/` - the Azure Functions app that sends the daily compliance
+  expiry email.
+- `packages/compliance-rules/` - pure compliance expiry rules shared by
+  `apps/web` and `apps/alerts`.
 - `apps/web/src/auth.ts` - Auth.js (NextAuth v5) configuration, Google provider
   and the allow-list `signIn` callback.
 - `apps/web/src/proxy.ts` - Next.js 16 request interception (formerly
@@ -49,7 +53,6 @@ Current branch: `feat/google-auth`
   suites.
 - `apps/web/public/demo-documents/` - bundled Rivers State tender image used by
   the intake demo.
-- `packages/` - present but currently empty.
 - `docs/` - architecture, roadmap and status documentation.
 - `package.json` and `package-lock.json` - root npm workspace configuration.
 
@@ -160,6 +163,44 @@ only; there are no roles or organization scoping yet.
 Authorization is **email allow-list only**. Roles, organization ownership and
 tenant isolation are still NOT BUILT.
 
+## Milestone 4 Outcome: Compliance Expiry Alerts
+
+The daily compliance expiry email is built as a separate Azure Functions app.
+It is not deployed from this repository: container, CI/CD and Terraform work
+stays with the project owner.
+
+- Shared rules: the pure expiry rules moved from
+  `apps/web/src/lib/compliance-expiry.ts` to `packages/compliance-rules`. The
+  web app imports the package, so its behaviour is unchanged and the dashboard,
+  the compliance vault and the alert job share one source of truth.
+- New workspace: `apps/alerts` uses the Azure Functions Node.js v4 programming
+  model and TypeScript strict mode.
+- `dailyExpiryAlert` is a timer trigger. `ALERT_SCHEDULE` holds the six-part
+  NCRONTAB expression, default `0 0 12 * * *` (12:00 UTC).
+- `runExpiryAlertNow` is an HTTP POST trigger with `authLevel: "function"` for
+  manual testing. Its response contains counts and status flags only.
+- The job reads `compliance_documents` with `pg`, read-only. `DATABASE_URL` is
+  required and `DATABASE_SSL=true` enables TLS. It does not run migrations.
+- Documents are grouped into expired, within 7, within 14 and within 30 days.
+  Each document is in exactly one group. Documents without an expiry date are
+  not in the email.
+- One summary email goes out through Azure Communication Services Email. It has
+  HTML and plain-text bodies with the document name, type, expiry date, days
+  left and a link to `<APP_URL>/compliance`. The subject is like
+  `Eldov BidOS: 3 expired, 2 expiring within 30 days`.
+- With nothing expiring, no email is sent unless `ALERT_SEND_WHEN_EMPTY=true`.
+- Settings are validated with Zod. Missing ACS, sender or recipient settings
+  fail closed: the job logs an error and sends nothing. Logs never include
+  secrets, connection strings or full email addresses.
+- Packaging: `npm run build --workspace=alerts` compiles to `apps/alerts/dist`;
+  `npm run package --workspace=alerts` writes the self-contained deploy folder
+  `apps/alerts/dist-package/`.
+- Tests: Vitest covers grouping boundaries, email content and subject,
+  empty-result behaviour, missing settings, send and read failures, the mocked
+  ACS client and the read-only query on PGlite.
+- Root `lint`, `typecheck` and `test` run across `web`, `alerts` and
+  `compliance-rules`. The root `build` builds the shared package first.
+
 ## Completed Prototype Modules
 
 - Professional application shell and dashboard:
@@ -268,11 +309,14 @@ tenant isolation are still NOT BUILT.
 
 ## Automated Tests
 
-- Runner: Vitest with jsdom and React Testing Library.
-- Root command: `npm test`.
+- Runner: Vitest. The web app uses jsdom and React Testing Library; the shared
+  package and the alerts app use the Node environment.
+- Root command: `npm test` runs every workspace: 171 tests across 22 files.
 - Web commands: `npm run test --workspace=web`,
   `npm run test:watch --workspace=web`.
-- Current result: 129 passing tests across 17 files.
+- Alerts commands: `npm run test --workspace=alerts`,
+  `npm run test:watch --workspace=alerts`.
+- Current result: 120 web tests, 39 alerts tests and 12 shared rules tests.
 - Covered: localStorage parsing/hydration/validation, repository hydration,
   writes and corrupt-storage recovery, generated intake reviews for manual
   opportunities, opportunity stage transitions, document expiry status and buckets,
@@ -317,6 +361,9 @@ tenant isolation are still NOT BUILT.
   immutable evidence records.
 - Dashboard metrics and attention lists are demo-only summaries, not production
   reporting.
+- The expiry alert job sends one email to one static recipient list. It has no
+  per-organization scoping, no deduplication of repeat sends and no retry or
+  dead-letter handling for a failed send. It sends at most one email a day.
 - Browser verification artifacts still exist on disk under `.verification/` but
   are no longer tracked by Git.
 
@@ -332,8 +379,10 @@ All items below are planned, not built. The target platform is Microsoft Azure.
 - Private Azure Blob Storage for tender and compliance documents.
 - Azure AI Document Intelligence OCR and Azure OpenAI structured extraction.
 - Audit events for material production actions.
-- Azure Functions timer-triggered document-expiry alerts with Azure
-  Communication Services email.
+- Deployment of the built `apps/alerts` function app to an Azure Functions
+  Flex Consumption plan. The app code and deploy package exist; the Azure
+  resource, deployment pipeline and an alert on failed runs are not built in
+  this repository.
 - Application Insights and Log Analytics monitoring and alarms.
 - GitHub Actions CI/CD with OIDC, managed separately by the project owner.
 - Terraform infrastructure as code, managed separately by the project owner.
@@ -354,7 +403,8 @@ demo data:
 API mode now shares business data through PostgreSQL, but the product is not
 production-ready: the API requires an approved Google account but has no roles,
 documents are filename metadata only, and there is no audit history or monitored
-deployment.
+deployment. The compliance expiry email job is built and packaged as
+`apps/alerts`, but it is not deployed yet.
 
 ## Next Recommended Milestone
 
