@@ -1,6 +1,6 @@
 # Eldov BidOS Project Status
 
-Last inspected: 2026-12-09
+Last inspected: 2026-12-10
 
 ## Product Purpose
 
@@ -10,12 +10,14 @@ document, manage statutory compliance evidence, match tender eligibility
 requirements against the compliance vault, assess bid viability, coordinate
 preparation tasks, collect approvals, and record submission metadata.
 
-The application is still an interactive prototype. Authentication, backend APIs,
-shared database storage and private cloud file storage are not implemented.
+The application is still an interactive prototype. A shared PostgreSQL backend
+and an unauthenticated HTTP API now exist, and API mode is implemented.
+**Authentication, authorization and private cloud file storage are NOT BUILT.**
+The default data source remains the browser demo store.
 
 ## Current Branch And Repository Structure
 
-Current branch: `milestone-1-stabilization`
+Current branch: `feat/postgres-api`
 
 - `apps/web/` - the only active npm workspace app.
 - `apps/web/src/app/` - Next.js App Router pages.
@@ -23,8 +25,16 @@ Current branch: `milestone-1-stabilization`
   shadcn/ui-style components.
 - `apps/web/src/lib/` - demo stores, seed data, pure domain rules, navigation and
   utilities.
-- `apps/web/src/lib/data/` - data-access contract, repository implementations,
-  selectors and React hooks. This is the UI's only data boundary.
+- `apps/web/src/lib/data/` - data-access contract, local and HTTP repository
+  implementations, selectors and React hooks. This is the UI's only data boundary.
+- `apps/web/src/lib/db/` - Drizzle schema, PostgreSQL client, startup migrations
+  and database repository functions.
+- `apps/web/src/lib/api/` - Zod API contracts and request handlers.
+- `apps/web/src/app/api/` - App Router route handlers for opportunities,
+  compliance documents and health.
+- `apps/web/drizzle/` - committed SQL migrations and the drizzle-kit journal.
+- `apps/web/scripts/seed.ts` - demo data seed for empty tables.
+- `apps/web/src/instrumentation.ts` - Node.js startup migration hook.
 - `apps/web/src/lib/__tests__/` and component `__tests__/` folders - Vitest
   suites.
 - `apps/web/public/demo-documents/` - bundled Rivers State tender image used by
@@ -68,6 +78,38 @@ Milestone 1 (Prototype Stabilization) is complete for the prototype scope:
 No Dockerfile, container definition, GitHub Actions workflow, Terraform or cloud
 code was added. The project owner handles containerization, CI/CD and
 infrastructure separately.
+
+## Milestone 2 Outcome: Shared PostgreSQL Backend
+
+Milestone 2 (shared backend foundation) is built for the API scope. It is not a
+production release because authentication is missing.
+
+- Database layer: Drizzle ORM with node-postgres. `opportunities` and
+  `compliance_documents` use normal columns for id, title, stage, deadline, owner,
+  status, expiry date and created/updated timestamps. Nested workflow documents
+  (intake, compliance review, assessment, tasks, approvals, checklist, submission)
+  are JSONB. The trade-off is documented in `docs/ARCHITECTURE.md`.
+- Migrations: drizzle-kit generates SQL into `apps/web/drizzle/`. The files are
+  committed. `outputFileTracingIncludes` ships them in the standalone build.
+- Startup migrations: `apps/web/src/instrumentation.ts` runs on the Node.js runtime
+  only when `RUN_MIGRATIONS_ON_START=true`. A Postgres advisory lock serializes
+  replicas.
+- Configuration: `DATABASE_URL` is server-only. `DATABASE_SSL=true` enables TLS
+  (Azure requires it). No connection string is exposed to the browser.
+- API routes: GET/POST `/api/opportunities`, GET/PUT/DELETE
+  `/api/opportunities/[id]`, the same shape for `/api/compliance-documents` and
+  `/api/health`. Every request body is validated with Zod. Status codes are 200/201,
+  204, 400, 404, 409 and a generic 500. Error responses and logs omit database detail.
+- HTTP repository: `apps/web/src/lib/data/http-repository.ts` implements the existing
+  contracts. `active-repository.ts` selects it when `NEXT_PUBLIC_DATA_SOURCE=api`.
+  The localStorage demo remains the default.
+- Seed: `npm run db:seed --workspace=web` inserts demo data only into empty tables.
+- Tests: PGlite suites cover migrations, the database repository and every API
+  handler, including validation errors, 404s, 409s and health 200/503.
+
+**Authentication is NOT BUILT.** Every API route is unauthenticated. There are no
+users, roles, sessions or organization isolation. The API must stay on a trusted
+network until authentication and authorization exist.
 
 ## Completed Prototype Modules
 
@@ -130,8 +172,9 @@ infrastructure separately.
   without server authorization or durable persistence.
 - Tasks, Suppliers, Contracts, Reports and Administration routes render
   `SectionPlaceholder` only.
-- The `NEXT_PUBLIC_DATA_SOURCE=api` option exists, but the HTTP repositories are
-  not implemented. Selecting `api` fails loudly instead of silently using local
+- The `NEXT_PUBLIC_DATA_SOURCE=api` option is implemented. It needs a reachable
+  PostgreSQL database and the API routes. If the API is unavailable, screens show
+  empty states or a generic compliance load error instead of falling back to local
   data.
 
 ## Temporary Demo Implementations
@@ -180,23 +223,30 @@ infrastructure separately.
 - Root command: `npm test`.
 - Web commands: `npm run test --workspace=web`,
   `npm run test:watch --workspace=web`.
-- Current result: 49 passing tests across 9 files.
+- Current result: 78 passing tests across 12 files.
 - Covered: localStorage parsing/hydration/validation, repository hydration,
   writes and corrupt-storage recovery, generated intake reviews for manual
   opportunities, opportunity stage transitions, document expiry status and buckets,
   compliance matching/scoring/blockers, weighted assessment scoring and
   recommendation thresholds, approval blockers, checklist gates and submission
   readiness.
+- Backend coverage (PGlite): SQL migrations and idempotency, table and column
+  types, opportunity JSONB round trips, archive/restore, duplicate ids, compliance
+  create/update/clear and status snapshots, API 201/200/204/400/404/409 paths,
+  malformed JSON, workflow id mismatches and health 200/503.
 - Not covered yet: full page rendering with the router, browser end-to-end
   flows, accessibility scans and Playwright tests.
 
 ## Known Technical Debt
 
-- No production backend, route handlers, API contracts, migrations, database or
-  server-side domain layer.
-- No authentication, authorization, roles, tenant isolation or organization
-  scoping.
-- The HTTP repository implementation and API mode are not built.
+- **Authentication is NOT BUILT.** The API is unauthenticated. There are no users,
+  roles, sessions, tenant isolation or organization scoping.
+- API writes replace a whole opportunity record. Workflow transitions and approval
+  gates are applied by the client reducer, not re-validated on the server.
+- JSONB workflow documents cannot enforce their internal shape in the database; Zod
+  validates them at the API boundary.
+- There is no optimistic concurrency control. Two users who edit one opportunity
+  at the same time can overwrite each other (last write wins).
 - Money values are stored as numbers/strings in demo records, not integer minor
   units.
 - Opportunity workflow transitions are pure functions in the client bundle, but
@@ -214,9 +264,11 @@ infrastructure separately.
 
 All items below are planned, not built. The target platform is Microsoft Azure.
 
-- Microsoft Entra External ID authentication and role-based authorization.
+- Microsoft Entra External ID authentication and role-based authorization
+  (**NOT BUILT**; the current API is unauthenticated).
 - Azure Container Apps API and Azure Container Registry.
-- Azure Database for PostgreSQL Flexible Server data model and migrations.
+- Organization-scoped data ownership, server-side authorization and audit events
+  for the PostgreSQL data now stored in `opportunities` and `compliance_documents`.
 - Private Azure Blob Storage for tender and compliance documents.
 - Azure AI Document Intelligence OCR and Azure OpenAI structured extraction.
 - Audit events for material production actions.
@@ -239,19 +291,18 @@ demo data:
 - Capture approvals, checklist readiness and submission metadata.
 - See added opportunities and expiring documents on the dashboard.
 
-It is not production-ready because all business data is client-side, documents
-are filename metadata only, and there is no server-side identity,
-authorization, storage, database, audit or monitored deployment.
+API mode now shares business data through PostgreSQL, but the product is not
+production-ready: the API is unauthenticated, documents are filename metadata
+only, and there is no audit history or monitored deployment.
 
 ## Next Recommended Milestone
 
-Milestone 2 should add the shared backend:
+Milestone 3 should secure and harden the shared backend:
 
-- Implement the HTTP versions of `OpportunityRepository` and
-  `ComplianceDocumentRepository` against a typed API.
-- Design the PostgreSQL schema for organizations, opportunities, intake reviews,
-  requirements, compliance documents and reviews, assessments, tasks, approvals,
-  checklists, submissions and audit events.
+- Add Microsoft Entra External ID authentication and role-based authorization.
+- Add organization ownership to every table and scope every query by organization.
+- Re-validate stage transitions, approval gates and checklist gates on the server.
+- Add audit events for material writes.
+- Add optimistic concurrency control to prevent lost updates.
 - Move money values to integer minor units.
-- Validate stage transitions and approval gates server-side.
 - Keep the localStorage implementation as an explicit demo mode.
