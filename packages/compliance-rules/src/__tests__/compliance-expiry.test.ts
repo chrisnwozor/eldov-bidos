@@ -8,7 +8,7 @@ import {
   getDocumentExpiryBucket,
   groupDocumentsByExpiry,
   type ExpiryTrackedDocument,
-} from "@/lib/compliance-expiry"
+} from "../index"
 
 const today = new Date("2026-08-01T09:30:00")
 
@@ -128,6 +128,42 @@ describe("document expiry buckets", () => {
     ).toBeNull()
   })
 
+  it("handles the window boundaries exactly", () => {
+    expect(
+      getDocumentExpiryBucket(createDocument({ expiryDate: "2026-08-01" }), today)
+    ).toBe("within-7")
+    expect(
+      getDocumentExpiryBucket(createDocument({ expiryDate: "2026-08-07" }), today)
+    ).toBe("within-7")
+    expect(
+      getDocumentExpiryBucket(createDocument({ expiryDate: "2026-08-08" }), today)
+    ).toBe("within-7")
+    expect(
+      getDocumentExpiryBucket(createDocument({ expiryDate: "2026-08-09" }), today)
+    ).toBe("within-14")
+    expect(
+      getDocumentExpiryBucket(createDocument({ expiryDate: "2026-08-15" }), today)
+    ).toBe("within-14")
+    expect(
+      getDocumentExpiryBucket(createDocument({ expiryDate: "2026-08-16" }), today)
+    ).toBe("within-30")
+    expect(
+      getDocumentExpiryBucket(createDocument({ expiryDate: "2026-08-31" }), today)
+    ).toBe("within-30")
+    expect(
+      getDocumentExpiryBucket(createDocument({ expiryDate: "2026-09-01" }), today)
+    ).toBeNull()
+  })
+
+  it("treats yesterday as expired and today as still valid", () => {
+    expect(
+      getDocumentExpiryBucket(createDocument({ expiryDate: "2026-07-31" }), today)
+    ).toBe("expired")
+    expect(
+      getDocumentExpiryBucket(createDocument({ expiryDate: "2026-08-01" }), today)
+    ).not.toBe("expired")
+  })
+
   it("groups documents by bucket and keeps the bucket order", () => {
     const groups = groupDocumentsByExpiry(
       [
@@ -156,6 +192,27 @@ describe("document expiry buckets", () => {
     expect(groups[3].documents.map((document) => document.id)).toEqual([
       "thirty",
     ])
+  })
+
+  it("puts every dated document in exactly one group", () => {
+    const groups = groupDocumentsByExpiry(
+      [
+        createDocument({ id: "a", expiryDate: "2026-07-01" }),
+        createDocument({ id: "b", expiryDate: "2026-08-01" }),
+        createDocument({ id: "c", expiryDate: "2026-08-08" }),
+        createDocument({ id: "d", expiryDate: "2026-08-15" }),
+        createDocument({ id: "e", expiryDate: "2026-08-31" }),
+        createDocument({ id: "f", expiryDate: "2026-09-01" }),
+        createDocument({ id: "g", expiryDate: null }),
+      ],
+      today
+    )
+    const groupedIds = groups.flatMap((group) =>
+      group.documents.map((document) => document.id)
+    )
+
+    expect(groupedIds.sort()).toEqual(["a", "b", "c", "d", "e"])
+    expect(new Set(groupedIds).size).toBe(groupedIds.length)
   })
 
   it("counts only documents with a file that need renewal", () => {

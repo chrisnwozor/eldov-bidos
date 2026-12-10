@@ -139,12 +139,12 @@ export {
   documentExpiryBucketIds,
   documentExpiryBuckets,
   groupDocumentsByExpiry,
-} from "@/lib/compliance-expiry"
+} from "compliance-rules"
 export type {
   DocumentExpiryBucketId,
   DocumentExpiryBucketDefinition,
   ExpiringDocumentGroup,
-} from "@/lib/compliance-expiry"
+} from "compliance-rules"
 
 export {
   calculateSubmissionSummary,

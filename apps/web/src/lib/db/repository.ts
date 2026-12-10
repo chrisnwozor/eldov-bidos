@@ -11,7 +11,7 @@ import type {
   ComplianceDocumentInput,
   ComplianceDocumentRecord,
 } from "@/lib/demo-compliance-store"
-import { getComplianceDocumentStatus } from "@/lib/compliance-expiry"
+import { getComplianceDocumentStatus } from "compliance-rules"
 import type { Opportunity } from "@/lib/mock-data"
 import type {
   ComplianceDocumentInputPayload,

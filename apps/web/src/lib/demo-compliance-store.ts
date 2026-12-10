@@ -1,14 +1,14 @@
 import type {
   ComplianceDocumentReviewState,
   ComplianceDocumentStatus,
-} from "@/lib/compliance-expiry"
+} from "compliance-rules"
 import {
   complianceDocumentStatuses,
   getComplianceStatusHelper,
   getComplianceDocumentStatus,
   getDaysUntilExpiry,
   parseDateInputValue,
-} from "@/lib/compliance-expiry"
+} from "compliance-rules"
 import {
   complianceDocumentCategories,
   complianceDocumentTypes,

@@ -18,7 +18,7 @@ import type {
 import type {
   ComplianceDocumentReviewState,
   ComplianceDocumentStatus,
-} from "@/lib/compliance-expiry"
+} from "compliance-rules"
 import type {
   OpportunityAssessmentRecord,
   OpportunityComplianceReviewRecord,

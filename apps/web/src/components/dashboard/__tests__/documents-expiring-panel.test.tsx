@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { DocumentsExpiringPanel } from "@/components/dashboard/documents-expiring-panel"
-import { groupDocumentsByExpiry } from "@/lib/compliance-expiry"
+import { groupDocumentsByExpiry } from "compliance-rules"
 import type { ComplianceDocumentRecord } from "@/lib/data"
 
 const today = new Date("2026-08-01T00:00:00")

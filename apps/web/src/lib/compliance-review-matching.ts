@@ -1,7 +1,7 @@
 import {
   getComplianceDocumentStatus,
   getDaysUntilExpiry,
-} from "@/lib/compliance-expiry"
+} from "compliance-rules"
 import type {
   ComplianceDocumentCategory,
   ComplianceDocumentRecord,
