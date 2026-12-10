@@ -27,5 +27,5 @@ output "azure_subscription_id" {
 }
 
 output "resource_group_name" {
-  value =      azurerm_resource_group.main.name
+  value = azurerm_resource_group.main.name
 }
