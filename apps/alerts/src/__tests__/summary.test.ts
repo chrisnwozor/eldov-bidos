@@ -93,7 +93,7 @@ describe("buildExpirySummary", () => {
     })
   })
 
-  it("includes name, type, expiry date, days left and the compliance link in HTML", () => {
+  it("shows the name once and drops the type column when they match", () => {
     const summary = buildExpirySummary(
       [
         createDocument({
@@ -106,16 +106,41 @@ describe("buildExpirySummary", () => {
       { today, appUrl }
     )
 
-    expect(summary.html).toContain("ITF Compliance Certificate")
+    expect(summary.html.split("ITF Compliance Certificate")).toHaveLength(2)
+    expect(summary.html).not.toContain(">Type<")
     expect(summary.html).toContain("2026-12-05")
     expect(summary.html).toContain("5 days overdue")
     expect(summary.html).toContain("Expired (1)")
     expect(summary.html).toContain(
       'href="https://bidos.example.com/compliance"'
     )
+    expect(summary.plainText.split("ITF Compliance Certificate")).toHaveLength(2)
+    expect(summary.plainText).toContain(
+      "- ITF Compliance Certificate | 2026-12-05 | 5 days overdue"
+    )
   })
 
-  it("includes the same facts in the plain-text body", () => {
+  it("shows the type as a secondary line only when it differs from the name", () => {
+    const summary = buildExpirySummary(
+      [
+        createDocument({
+          id: "cac",
+          documentName: "CAC Status Report",
+          documentType: "CAC Status Report 2026",
+          expiryDate: "2026-12-05",
+        }),
+      ],
+      { today, appUrl }
+    )
+
+    expect(summary.html).toContain("CAC Status Report 2026")
+    expect(summary.html).not.toContain(">Type<")
+    expect(summary.plainText).toContain(
+      "- CAC Status Report (CAC Status Report 2026) | 2026-12-05 | 5 days overdue"
+    )
+  })
+
+  it("includes the expiry date, days left and link in the plain-text body", () => {
     const summary = buildExpirySummary(
       [
         createDocument({

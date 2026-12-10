@@ -71,6 +71,15 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;")
 }
 
+function shouldShowDocumentType(
+  document: ExpiryTrackedDocument
+): boolean {
+  return (
+    document.documentType.trim().toLowerCase() !==
+    document.documentName.trim().toLowerCase()
+  )
+}
+
 function sortByExpiry(
   left: ExpiryTrackedDocument,
   right: ExpiryTrackedDocument
@@ -133,15 +142,19 @@ function renderHtml(
       const rows = group.documents
         .map((document) => {
           const expiryDate = document.expiryDate ?? ""
+          // Show the type only when it adds information. Many documents use
+          // the same text for name and type, so the merged cell shows it once.
+          const typeLine = shouldShowDocumentType(document)
+            ? `<div style="font-size:12px;color:#6b7280;">${escapeHtml(
+                document.documentType
+              )}</div>`
+            : ""
 
           return [
             "<tr>",
             `<td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;">${escapeHtml(
               document.documentName
-            )}</td>`,
-            `<td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;">${escapeHtml(
-              document.documentType
-            )}</td>`,
+            )}${typeLine}</td>`,
             `<td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;">${escapeHtml(
               expiryDate
             )}</td>`,
@@ -160,7 +173,6 @@ function renderHtml(
         '<table style="border-collapse:collapse;width:100%;font-size:14px;">',
         "<thead><tr>",
         '<th align="left" style="padding:6px 10px;border-bottom:2px solid #d1d5db;">Document</th>',
-        '<th align="left" style="padding:6px 10px;border-bottom:2px solid #d1d5db;">Type</th>',
         '<th align="left" style="padding:6px 10px;border-bottom:2px solid #d1d5db;">Expiry date</th>',
         '<th align="left" style="padding:6px 10px;border-bottom:2px solid #d1d5db;">Days left</th>',
         "</tr></thead>",
@@ -219,9 +231,12 @@ function renderPlainText(
 
     for (const document of group.documents) {
       const expiryDate = document.expiryDate ?? ""
+      const documentLabel = shouldShowDocumentType(document)
+        ? `${document.documentName} (${document.documentType})`
+        : document.documentName
 
       lines.push(
-        `- ${document.documentName} | ${document.documentType} | ${expiryDate} | ${describeDaysLeft(
+        `- ${documentLabel} | ${expiryDate} | ${describeDaysLeft(
           expiryDate,
           context.today
         )}`
