@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 
 import { auth } from "@/auth"
 import { AppShell } from "@/components/layout/app-shell"
+import { getAdminEmails, isAdminEmail } from "@/lib/auth/admin"
 import { getAllowedEmails, isEmailAllowed } from "@/lib/auth/allow-list"
 
 // Every page in this group renders per request: the shell shows the signed-in
@@ -24,6 +25,8 @@ export default async function AppLayout({
     redirect("/sign-in")
   }
 
+  const isAdmin = isAdminEmail(email, getAdminEmails())
+
   return (
     <AppShell
       user={{
@@ -32,6 +35,7 @@ export default async function AppLayout({
         image: session?.user?.image ?? null,
       }}
       supportEmail={supportEmail.length > 0 ? supportEmail : null}
+      isAdmin={isAdmin}
     >
       {children}
     </AppShell>

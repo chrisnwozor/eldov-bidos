@@ -15,9 +15,15 @@ type AppShellProps = {
   children: ReactNode
   user: SignedInUser
   supportEmail: string | null
+  isAdmin: boolean
 }
 
-export function AppShell({ children, user, supportEmail }: AppShellProps) {
+export function AppShell({
+  children,
+  user,
+  supportEmail,
+  isAdmin,
+}: AppShellProps) {
   return (
     <TooltipProvider>
       <SidebarProvider
@@ -30,7 +36,7 @@ export function AppShell({ children, user, supportEmail }: AppShellProps) {
           } as CSSProperties
         }
       >
-        <AppSidebar />
+        <AppSidebar isAdmin={isAdmin} />
         <SidebarInset className="min-h-svh min-w-0 bg-zinc-100">
           <AppHeader user={user} supportEmail={supportEmail} />
           <div className="flex min-w-0 flex-1 flex-col px-4 py-4 sm:px-6 lg:px-8">

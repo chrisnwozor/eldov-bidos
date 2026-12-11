@@ -4,8 +4,8 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 
 import {
+  getVisibleNavigationItems,
   isNavigationItemActive,
-  navigationItems,
 } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 import {
@@ -23,8 +23,9 @@ import {
   SidebarSeparator,
 } from "@/components/ui/sidebar"
 
-export function AppSidebar() {
+export function AppSidebar({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname()
+  const visibleNavigationItems = getVisibleNavigationItems(isAdmin)
 
   return (
     <Sidebar
@@ -61,7 +62,7 @@ export function AppSidebar() {
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {navigationItems.map((item) => {
+              {visibleNavigationItems.map((item) => {
                 const isActive = isNavigationItemActive(pathname, item.href)
                 const Icon = item.icon
 
