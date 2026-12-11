@@ -189,14 +189,19 @@ export function GlobalSearch() {
             >
               {groups.map((group) =>
                 group.results.length === 0 ? null : (
-                  <div key={group.id} className="py-1">
+                  <div
+                    key={group.id}
+                    role="group"
+                    aria-label={group.label}
+                    className="py-1"
+                  >
                     <p
-                      role="presentation"
+                      aria-hidden="true"
                       className="px-2 py-1 text-[11px] font-semibold uppercase tracking-normal text-zinc-500"
                     >
                       {group.label}
                     </p>
-                    <ul>
+                    <ul role="presentation">
                       {group.results.map((result) => {
                         const index = results.findIndex(
                           (item) => item.id === result.id

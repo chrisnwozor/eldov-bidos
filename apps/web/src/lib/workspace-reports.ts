@@ -1,11 +1,8 @@
 import { getDaysUntilExpiry } from "compliance-rules"
 
-import type {
-  ComplianceDocumentRecord,
-  Opportunity,
-  OpportunityStage,
-} from "@/lib/data/domain"
-import { opportunityStages } from "@/lib/data/domain"
+import type { ComplianceDocumentRecord } from "@/lib/demo-compliance-store"
+import type { Opportunity, OpportunityStage } from "@/lib/mock-data"
+import { opportunityStages } from "@/lib/mock-data"
 
 /**
  * Pure, read-only report calculations for the /reports page.

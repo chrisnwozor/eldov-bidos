@@ -52,6 +52,38 @@ describe("OpportunityRowActionsMenu", () => {
     expect(
       (await screen.findByText("Open record")).closest("a")
     ).toHaveAttribute("href", `/opportunities/${opportunity.id}`)
+    expect(
+      (await screen.findByText("Compliance review")).closest("a")
+    ).toHaveAttribute(
+      "href",
+      `/opportunities/${opportunity.id}/compliance-review`
+    )
+    expect(screen.queryByText("Review intake")).toBeNull()
+  })
+
+  it("links intake review only for intake review records", async () => {
+    const browser = userEvent.setup()
+
+    render(
+      <OpportunityRowActionsMenu
+        opportunity={{ ...opportunity, stage: "Intake Review" }}
+        onEdit={vi.fn()}
+        onArchive={vi.fn()}
+      />
+    )
+
+    await browser.click(
+      screen.getByRole("button", {
+        name: `Open actions for ${opportunity.title}`,
+      })
+    )
+
+    expect(
+      (await screen.findByText("Review intake")).closest("a")
+    ).toHaveAttribute(
+      "href",
+      `/opportunities/${opportunity.id}/intake-review`
+    )
   })
 
   it("calls the edit handler with the opportunity", async () => {

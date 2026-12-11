@@ -110,6 +110,43 @@ describe("getWorkspaceAlerts", () => {
     expect(alerts[1].description).toContain("Expires in 15 days")
   })
 
+  it("classifies documents by expiry date even while under review", () => {
+    const alerts = getWorkspaceAlerts({
+      opportunities: [],
+      documents: [
+        createDocument({
+          id: "doc-review",
+          documentName: "Under review certificate",
+          expiryDate: "2026-08-30",
+          reviewState: "Under Review",
+        }),
+      ],
+      today,
+    })
+
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0].id).toBe("document-expiring-doc-review")
+    expect(alerts[0].tone).toBe("warning")
+  })
+
+  it("uses plain words when a document expires today", () => {
+    const alerts = getWorkspaceAlerts({
+      opportunities: [],
+      documents: [
+        createDocument({
+          id: "doc-today",
+          documentName: "Certificate due today",
+          expiryDate: "2026-08-15",
+        }),
+      ],
+      today,
+    })
+
+    expect(alerts[0].description).toBe(
+      "Expires today. Renew it before the next submission."
+    )
+  })
+
   it("reports deadlines inside 7 days and overdue deadlines", () => {
     const alerts = getWorkspaceAlerts({
       opportunities: [

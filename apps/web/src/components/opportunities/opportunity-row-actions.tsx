@@ -3,12 +3,14 @@
 import Link from "next/link"
 import {
   ArchiveIcon,
+  ClipboardCheckIcon,
   ClipboardListIcon,
   CopyIcon,
   EyeIcon,
   MoreHorizontalIcon,
   PencilIcon,
   SendIcon,
+  ShieldCheckIcon,
 } from "lucide-react"
 
 import type { Opportunity } from "@/lib/data"
@@ -57,6 +59,24 @@ export function OpportunityRowActionsMenu({
         >
           <EyeIcon aria-hidden="true" />
           Open record
+        </DropdownMenuItem>
+        {opportunity.stage === "Intake Review" ? (
+          <DropdownMenuItem
+            render={
+              <Link href={`/opportunities/${opportunity.id}/intake-review`} />
+            }
+          >
+            <ClipboardCheckIcon aria-hidden="true" />
+            Review intake
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem
+          render={
+            <Link href={`/opportunities/${opportunity.id}/compliance-review`} />
+          }
+        >
+          <ShieldCheckIcon aria-hidden="true" />
+          Compliance review
         </DropdownMenuItem>
         <DropdownMenuItem
           render={

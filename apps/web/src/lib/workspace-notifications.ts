@@ -1,5 +1,3 @@
-import { getComplianceDocumentStatus } from "compliance-rules"
-
 import type {
   ComplianceDocumentRecord,
   Opportunity,
@@ -72,33 +70,45 @@ export function getWorkspaceAlerts({
   const alerts: WorkspaceAlert[] = []
 
   documents.forEach((document) => {
-    const status = getComplianceDocumentStatus(document, today)
+    // Classify by the expiry date even when the document is under review, so
+    // an expired certificate cannot hide behind a review state.
+    if (!document.fileName || !document.expiryDate) {
+      return
+    }
 
-    if (status === "Expired") {
+    const daysUntilExpiry = getDaysUntil(document.expiryDate, today)
+
+    if (daysUntilExpiry === null) {
+      return
+    }
+
+    if (daysUntilExpiry < 0) {
       alerts.push({
         id: `document-expired-${document.id}`,
         category: "document",
         tone: "critical",
         title: `${document.documentName} has expired`,
-        description:
-          "Renew this compliance document before it blocks a submission.",
+        description: `Expired ${Math.abs(daysUntilExpiry)} ${dayLabel(
+          daysUntilExpiry
+        )} ago. Renew it before it blocks a submission.`,
         href: "/compliance",
         dueDate: document.expiryDate,
       })
       return
     }
 
-    if (status === "Expiring Soon" && document.expiryDate) {
-      const daysUntilExpiry = getDaysUntil(document.expiryDate, today)
-
+    if (daysUntilExpiry <= 30) {
       alerts.push({
         id: `document-expiring-${document.id}`,
         category: "document",
         tone: "warning",
         title: `${document.documentName} expires soon`,
-        description: `Expires in ${
-          daysUntilExpiry ?? 0
-        } ${dayLabel(daysUntilExpiry ?? 0)}. Renew it before the next submission.`,
+        description:
+          daysUntilExpiry === 0
+            ? "Expires today. Renew it before the next submission."
+            : `Expires in ${daysUntilExpiry} ${dayLabel(
+                daysUntilExpiry
+              )}. Renew it before the next submission.`,
         href: "/compliance",
         dueDate: document.expiryDate,
       })
