@@ -1,6 +1,6 @@
 # Eldov BidOS Project Status
 
-Last inspected: 2026-12-10
+Last inspected: 2026-12-11
 
 ## Product Purpose
 
@@ -18,7 +18,7 @@ NOT BUILT. The default data source remains the browser demo store.
 
 ## Current Branch And Repository Structure
 
-Current branch: `feat/polish-and-hardening`
+Current branch: `feat/round1-make-everything-work`
 
 - `apps/web/` - the Next.js application.
 - `apps/alerts/` - the Azure Functions app that sends the daily compliance
@@ -229,6 +229,55 @@ resources and no infrastructure.
 - Configuration: `SUPPORT_EMAIL` is documented in `apps/web/.env.example` as an
   optional server-only value.
 
+## Round 1 Outcome: Every Existing Page And Button Works
+
+Round 1 makes every page and control that existed before the round work. It
+adds no cloud resources, no database tables and no new environment variables.
+Suppliers, Contracts and Administration stay as placeholder pages for later
+rounds.
+
+- Header search now works. It searches opportunities by title, reference and
+  agency, and compliance documents by name and type. Results appear in a
+  grouped command menu with links, arrow-key navigation, Enter to open and Esc
+  to close. `GlobalSearch` remounts on navigation, so a panel never stays open
+  after a route change.
+- The notification bell lists real alerts computed from existing records:
+  compliance documents that are expired or expire within 30 days, active
+  opportunity deadlines within 7 days (overdue deadlines included), and
+  opportunities in the `Awaiting Approval` stage. Document alerts classify by
+  expiry date even while a document is under review. Each alert links to the
+  compliance vault, the opportunity record or the submission page. The red dot
+  shows only when at least one alert exists.
+- The dashboard row menu and the opportunities row menu share one component,
+  `OpportunityRowActionsMenu`. Open record, Review intake (intake review stage
+  only), Compliance review, Bid assessment, Approvals & submission, Edit,
+  Duplicate (opportunities list) and Archive are real actions. Edit opens the
+  existing add dialog in edit mode and saves through `updateOpportunity`;
+  Archive saves through `deleteOpportunity`.
+- The dashboard `Add Opportunity` and `Upload Tender` buttons open the existing
+  dialogs and save through the repository. The Deadline Attention `Open`
+  buttons link to the related opportunity.
+- The opportunity record page has an `Edit Opportunity` button. The dialog keeps
+  the workflow fields (stage, readiness, upload name) and updates only the
+  editable tender fields.
+- The `/tasks` page aggregates every task from the existing assessment records.
+  It shows task, opportunity link, owner, due date and status, with filters for
+  status, owner and overdue only, and a due-date sort. Overdue tasks are
+  highlighted. The done checkbox saves through `upsertAssessmentTask`, so it
+  works in local and API mode. It shows an empty state and uses cards on small
+  screens and a table from the `md` breakpoint.
+- The `/reports` page is read-only. It shows opportunities by stage, submitted
+  versus not submitted, upcoming deadlines in the next 30 days and compliance
+  documents by status (expired, expiring within 30 days, valid, missing). Stat
+  cards and text-labelled bar charts keep the current design and stay readable
+  at phone width.
+- Pure, tested modules hold the rules:
+  `src/lib/workspace-search.ts`, `src/lib/workspace-notifications.ts`,
+  `src/lib/workspace-tasks.ts` and `src/lib/workspace-reports.ts`.
+- New tests cover search ranking and limits, notification rules and order, task
+  aggregation, filters, sorting and toggle payloads, report calculations, and
+  the shared row menu actions.
+
 ## Completed Prototype Modules
 
 - Professional application shell and dashboard:
@@ -284,12 +333,13 @@ resources and no infrastructure.
 
 - The dashboard and detail pages share the hydrated demo store, but all data is
   still browser-local. A different browser or device shows different records.
-- The dashboard "Deadline Attention" list is derived from local opportunity
-  deadlines. It is not a production notification system.
+- The dashboard "Deadline Attention" list and the header notification menu are
+  derived from current records. They are in-app alerts, not a deployed
+  notification service.
 - Compliance review, assessment and submission pages are client-only workflows
   without server authorization or durable persistence.
-- Tasks, Suppliers, Contracts, Reports and Administration routes render
-  `SectionPlaceholder` only.
+- Suppliers, Contracts and Administration routes still render
+  `SectionPlaceholder` only. These three pages are reserved for later rounds.
 - The `NEXT_PUBLIC_DATA_SOURCE=api` option is implemented. It needs a reachable
   PostgreSQL database and the API routes. If the API is unavailable, screens show
   empty states or a generic compliance load error instead of falling back to local
@@ -339,12 +389,12 @@ resources and no infrastructure.
 
 - Runner: Vitest. The web app uses jsdom and React Testing Library; the shared
   package and the alerts app use the Node environment.
-- Root command: `npm test` runs every workspace: 179 tests across 22 files.
+- Root command: `npm test` runs every workspace: 214 tests across 27 files.
 - Web commands: `npm run test --workspace=web`,
   `npm run test:watch --workspace=web`.
 - Alerts commands: `npm run test --workspace=alerts`,
   `npm run test:watch --workspace=alerts`.
-- Current result: 127 web tests, 40 alerts tests and 12 shared rules tests.
+- Current result: 162 web tests, 40 alerts tests and 12 shared rules tests.
 - Covered: localStorage parsing/hydration/validation, repository hydration,
   writes and corrupt-storage recovery, generated intake reviews for manual
   opportunities, opportunity stage transitions, document expiry status and buckets,
@@ -367,6 +417,13 @@ resources and no infrastructure.
   avatar source, falls back to the email and initials, links Profile to
   `/profile`, links Support to the configured mail address, hides Support when
   no address is set, omits Workspace Settings, and calls sign-out.
+- Round 1 coverage: workspace search matching, ranking and result limits;
+  notification rules for expired and expiring documents, deadlines within 7
+  days, overdue deadlines, approval queues and alert order; task aggregation
+  across opportunities, overdue flags, filters, due-date sorting, summary
+  counts and done/not-done toggle payloads; report counts for stages, submission
+  split, 30-day deadlines and four compliance buckets; shared row menu open,
+  edit and archive actions.
 - Not covered yet: full page rendering with the router, browser end-to-end
   flows, accessibility scans and Playwright tests.
 
@@ -391,8 +448,9 @@ resources and no infrastructure.
   document-aware extraction.
 - File upload controls do not provide private storage, virus scanning, OCR or
   immutable evidence records.
-- Dashboard metrics and attention lists are demo-only summaries, not production
-  reporting.
+- Dashboard metrics, the header notifications and the reports page are computed
+  from the current prototype data on the client. They are useful workspace
+  summaries, not audited production reporting.
 - The expiry alert job sends one email to one static recipient list. It has no
   per-organization scoping, no deduplication of repeat sends and no retry or
   dead-letter handling for a failed send. It sends at most one email a day.

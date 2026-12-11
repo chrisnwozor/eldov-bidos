@@ -184,6 +184,8 @@ export type AttentionItem = {
   status: string
   actionLabel: string
   tone: AttentionTone
+  /** Page that resolves the attention item. */
+  href?: string
 }
 
 // Development note: mock data is temporary and centralized here until persistence, auth, and cloud services are added.

@@ -1,3 +1,4 @@
+import Link from "next/link"
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
@@ -128,7 +129,10 @@ export function AttentionPanel({
                 <Button
                   variant="outline"
                   size="sm"
+                  nativeButton={false}
+                  aria-label={`${item.actionLabel} ${item.opportunity}`}
                   className="w-full justify-center rounded-lg bg-white sm:w-auto"
+                  render={<Link href={item.href ?? "/opportunities"} />}
                 >
                   {item.actionLabel}
                   <ArrowRightIcon aria-hidden="true" />
