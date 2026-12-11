@@ -15,6 +15,13 @@
       "when": 1796951157725,
       "tag": "0001_fine_patch",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796958045857,
+      "tag": "0002_audit_events",
+      "breakpoints": true
     }
   ]
 }

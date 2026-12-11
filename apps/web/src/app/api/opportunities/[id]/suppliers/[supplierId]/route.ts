@@ -1,5 +1,5 @@
 import { getDatabase } from "@/lib/db/client"
-import { requireApiSession } from "@/lib/api/auth"
+import { requireApiActor } from "@/lib/api/auth"
 import { unlinkOpportunitySupplierResponse } from "@/lib/api/suppliers"
 import { internalErrorResponse } from "@/lib/api/responses"
 
@@ -14,16 +14,21 @@ export async function DELETE(
   _request: Request,
   context: RouteContext
 ): Promise<Response> {
-  const unauthorized = await requireApiSession()
+  const actor = await requireApiActor()
 
-  if (unauthorized) {
-    return unauthorized
+  if (actor instanceof Response) {
+    return actor
   }
 
   try {
     const { id, supplierId } = await context.params
 
-    return await unlinkOpportunitySupplierResponse(getDatabase(), id, supplierId)
+    return await unlinkOpportunitySupplierResponse(
+      getDatabase(),
+      id,
+      supplierId,
+      actor
+    )
   } catch {
     return internalErrorResponse()
   }

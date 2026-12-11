@@ -12,6 +12,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core"
 
+import type { AuditAction, AuditEntityType } from "@/lib/audit-log"
 import type {
   ContractMilestoneStatus,
   ContractStatus,
@@ -254,6 +255,31 @@ export const contractMilestones = pgTable(
   (table) => [index("contract_milestones_contract_idx").on(table.contractId)]
 )
 
+/**
+ * Append-only audit trail. Rows are short references and summaries only: no
+ * request bodies, secrets, tokens or document contents.
+ */
+export const auditEvents = pgTable(
+  "audit_events",
+  {
+    id: text("id").primaryKey(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    actorEmail: text("actor_email").notNull(),
+    action: text("action").$type<AuditAction>().notNull(),
+    entityType: text("entity_type").$type<AuditEntityType>().notNull(),
+    entityId: text("entity_id").notNull(),
+    entityLabel: text("entity_label").notNull().default(""),
+    summary: text("summary").notNull().default(""),
+  },
+  (table) => [
+    index("audit_events_occurred_at_idx").on(table.occurredAt),
+    index("audit_events_entity_type_idx").on(table.entityType),
+    index("audit_events_actor_email_idx").on(table.actorEmail),
+  ]
+)
+
 export type OpportunityRow = typeof opportunities.$inferSelect
 export type OpportunityInsert = typeof opportunities.$inferInsert
 export type ComplianceDocumentRow = typeof complianceDocuments.$inferSelect
@@ -265,6 +291,8 @@ export type ContractRow = typeof contracts.$inferSelect
 export type ContractInsert = typeof contracts.$inferInsert
 export type ContractMilestoneRow = typeof contractMilestones.$inferSelect
 export type ContractMilestoneInsert = typeof contractMilestones.$inferInsert
+export type AuditEventRow = typeof auditEvents.$inferSelect
+export type AuditEventInsert = typeof auditEvents.$inferInsert
 
 export const databaseSchema = {
   opportunities,
@@ -273,4 +301,5 @@ export const databaseSchema = {
   opportunitySuppliers,
   contracts,
   contractMilestones,
+  auditEvents,
 }

@@ -1,5 +1,5 @@
 import { getDatabase } from "@/lib/db/client"
-import { requireApiSession } from "@/lib/api/auth"
+import { requireApiActor, requireApiSession } from "@/lib/api/auth"
 import {
   getContractResponse,
   updateContractResponse,
@@ -36,16 +36,16 @@ export async function PUT(
   request: Request,
   context: RouteContext
 ): Promise<Response> {
-  const unauthorized = await requireApiSession()
+  const actor = await requireApiActor()
 
-  if (unauthorized) {
-    return unauthorized
+  if (actor instanceof Response) {
+    return actor
   }
 
   try {
     const { id } = await context.params
 
-    return await updateContractResponse(getDatabase(), id, request)
+    return await updateContractResponse(getDatabase(), id, request, actor)
   } catch {
     return internalErrorResponse()
   }
