@@ -13,8 +13,8 @@ is an interactive prototype, not a production system.
 - UI system: Tailwind CSS, shadcn/ui-style components, lucide-react icons and
   repository-specific Eldov visual conventions.
 - Data access: `apps/web/src/lib/data/repository.ts` defines async
-  `OpportunityRepository` and `ComplianceDocumentRepository` contracts plus
-  snapshot subscriptions for React.
+  `OpportunityRepository`, `ComplianceDocumentRepository`, `SupplierRepository`
+  and `ContractRepository` contracts plus snapshot subscriptions for React.
 - Active backend: `apps/web/src/lib/data/active-repository.ts` selects the
   localStorage implementation by default, or the HTTP repository when
   `NEXT_PUBLIC_DATA_SOURCE=api`. It is the only backend swap point.
@@ -38,8 +38,9 @@ is an interactive prototype, not a production system.
   `apps/web/src/auth.ts` holds the provider and allow-list `signIn` callback.
 - Tests: Vitest + React Testing Library under `apps/web/src`, plus PGlite
   (in-process Postgres) for the migrations, database repository and API
-  handlers. `apps/alerts` and `packages/compliance-rules` have their own Vitest
-  suites; the alerts database query test also runs on PGlite.
+  handlers, including the supplier, contract and archive paths.
+  `apps/alerts` and `packages/compliance-rules` have their own Vitest suites;
+  the alerts database query test also runs on PGlite.
 - Still absent: roles, organization scoping, private storage, cloud
   infrastructure, container definitions and CI/CD pipelines. The project owner
   manages containers, CI/CD and Terraform separately.
@@ -107,6 +108,52 @@ Server timestamps (`created_at`, `updated_at`) are timestamptz. The domain recor
 keep their existing `lastUpdated`, `createdAt` and `issueDate` strings so the UI
 contract does not change.
 
+### Supplier, contract and milestone tables
+
+Round 2 adds four tables in migration `0001_fine_patch.sql`:
+
+- `suppliers` keeps the supplier fields in normal columns. `status` is `active`
+  or `inactive`; deactivation is a status change, not a delete, so links and
+  history stay readable. `rating` is a nullable integer from 1 to 5.
+- `opportunity_suppliers` is the join table. Its primary key is the pair
+  `(opportunity_id, supplier_id)`, with foreign keys to both tables and cascade
+  delete. Linking is idempotent.
+- `contracts` stores the optional `opportunity_id`, agency, contract number,
+  title, value, currency, start and end dates and status. Archived opportunities
+  keep their row, so the link stays valid; a removed opportunity sets the link to
+  null.
+- `contract_milestones` stores one row per payment milestone, with a foreign key
+  to the contract and `on delete cascade`. A contract is written with its
+  milestones in one request; the API replaces the contract and reconciles the
+  milestone rows in one transaction.
+
+### Money: integer minor units
+
+`contracts.value_minor` and `contract_milestones.amount_minor` are `bigint`
+columns that hold an integer number of kobo for NGN, or the minor unit of
+another currency. `1234567` means NGN 12,345.67.
+
+The reason: money is added, subtracted and compared, and floating-point
+`double` values cannot represent most decimal amounts exactly. Integer minor
+units make totals exact and keep `paid + outstanding = total` true without
+rounding. The API and the forms parse a major-unit string such as
+`1,250,000.50` into minor units by splitting the string
+(`parseMoneyToMinor`), so no floating-point value is created on the way in. The
+UI formats minor units back to a grouped string with integer division.
+
+The range is safe: JavaScript represents every integer up to 2^53 - 1, about
+NGN 90 trillion in kobo, and the Zod contract rejects values above that.
+Opportunity estimated values still use the older `double precision` column; they
+are display estimates, not accounting totals, and moving them is future work.
+
+### Archived opportunities
+
+Archive is a soft delete: the row keeps `status = 'archived'` and its JSONB
+workflow documents. `GET /api/opportunities?status=archived` returns archived
+records, and `POST /api/opportunities/[id]/restore` sets one active again. The
+UI asks for confirmation before archiving and shows an Active/Archived view on
+the opportunities page.
+
 ## Authentication And Authorization (Build Status: Built)
 
 Auth.js (NextAuth v5) authenticates users with the Google provider. The session
@@ -145,6 +192,22 @@ read at runtime.
 - `next.config.ts` keeps `output: "standalone"` and `outputFileTracingRoot`, and
   adds `outputFileTracingIncludes` so the SQL folder ships in the standalone
   output.
+
+## In-App Workspace Notifications (Build Status: Built)
+
+The header bell computes alerts on the client from current records. The rules
+live in `apps/web/src/lib/workspace-notifications.ts` and use the shared
+date-only helpers in `apps/web/src/lib/date-only.ts`:
+
+- Compliance documents that are expired or expire within 30 days.
+- Active opportunity deadlines within 7 days, overdue deadlines included, and
+  opportunities in `Awaiting Approval`.
+- Active contracts that end within 30 days.
+- Unpaid contract milestones (pending or invoiced) that are overdue or due within
+  7 days.
+
+Alerts are sorted critical, warning, info, then by due date and title. These are
+in-app alerts only; no notification service is deployed.
 
 ## Compliance Expiry Alerts (Build Status: Built)
 

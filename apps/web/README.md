@@ -92,6 +92,13 @@ API routes:
 | `GET`, `PUT`, `DELETE` | `/api/opportunities/:id` | Read, replace or archive one opportunity. |
 | `GET`, `POST` | `/api/compliance-documents` | List documents or create/replace one document type. |
 | `GET`, `PUT`, `DELETE` | `/api/compliance-documents/:id` | Read, update or clear one document. |
+| `GET`, `POST` | `/api/suppliers` | List suppliers or create one. |
+| `GET`, `PUT`, `DELETE` | `/api/suppliers/:id` | Read, update or deactivate one supplier. |
+| `GET`, `POST` | `/api/opportunities/:id/suppliers` | List linked suppliers or link one. |
+| `DELETE` | `/api/opportunities/:id/suppliers/:supplierId` | Unlink a supplier. |
+| `POST` | `/api/opportunities/:id/restore` | Restore an archived opportunity. |
+| `GET`, `POST` | `/api/contracts` | List contracts or create one with its milestones. |
+| `GET`, `PUT` | `/api/contracts/:id` | Read or replace one contract and its milestones. |
 
 All routes except `/api/health` require a signed-in session. An anonymous API
 request gets `401 {"error":"Authentication required."}`. Every request body is
