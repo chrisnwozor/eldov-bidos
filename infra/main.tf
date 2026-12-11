@@ -157,6 +157,10 @@ resource "azurerm_container_app" "web" {
         name  = "SUPPORT_EMAIL"
         value = "christophernwozor@gmail.com"
       }
+      env {
+        name  = "ADMIN_EMAILS"
+        value = join(",", var.admin_emails)
+      }
     }
   }
 

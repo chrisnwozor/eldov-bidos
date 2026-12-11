@@ -43,6 +43,7 @@ jobs:
         with:
           build-args: |
             NEXT_PUBLIC_DATA_SOURCE=api
+            APP_VERSION=${{ github.sha }}
           context: .
           push: true
           tags: ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}

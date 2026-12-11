@@ -72,3 +72,8 @@ variable "app_public_url" {
   description = "Public HTTPS URL of the app, used by Auth.js"
   type        = string
 }
+
+variable "admin_emails" {
+  description = "Users who can open the Administration area"
+  type        = list(string)
+}
