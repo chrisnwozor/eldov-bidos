@@ -1,10 +1,5 @@
-import { SectionPlaceholder } from "@/components/layout/section-placeholder"
+import { TasksClient } from "@/components/tasks/tasks-client"
 
 export default function TasksPage() {
-  return (
-    <SectionPlaceholder
-      title="Tasks"
-      description="Coordinate bid assignments, internal approvals and deadline-driven execution."
-    />
-  )
+  return <TasksClient />
 }
