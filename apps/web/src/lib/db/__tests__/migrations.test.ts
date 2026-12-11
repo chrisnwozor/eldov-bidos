@@ -30,6 +30,29 @@ describe("database migrations", () => {
     expect(tableNames).toContain("opportunity_suppliers")
     expect(tableNames).toContain("contracts")
     expect(tableNames).toContain("contract_milestones")
+    expect(tableNames).toContain("audit_events")
+  })
+
+  it("stores audit events in short text columns", async () => {
+    const result = await context.db.execute<{
+      column_name: string
+      data_type: string
+    }>(
+      sql`select column_name, data_type from information_schema.columns where table_schema = 'public' and table_name = 'audit_events'`
+    )
+    const typesByColumn = new Map(
+      result.rows.map((row) => [row.column_name, row.data_type])
+    )
+
+    expect(typesByColumn.get("id")).toBe("text")
+    expect(typesByColumn.get("occurred_at")).toBe("timestamp with time zone")
+    expect(typesByColumn.get("actor_email")).toBe("text")
+    expect(typesByColumn.get("action")).toBe("text")
+    expect(typesByColumn.get("entity_type")).toBe("text")
+    expect(typesByColumn.get("entity_id")).toBe("text")
+    expect(typesByColumn.get("entity_label")).toBe("text")
+    expect(typesByColumn.get("summary")).toBe("text")
+    expect(typesByColumn.has("payload")).toBe(false)
   })
 
   it("stores supplier fields in normal columns", async () => {

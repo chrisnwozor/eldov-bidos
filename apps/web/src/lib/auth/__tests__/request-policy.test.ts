@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { decideRequest } from "@/lib/auth/request-policy"
+import { decideRequest, isAdminOnlyPath } from "@/lib/auth/request-policy"
 
-function decide(pathname: string, isAuthenticated = false) {
-  return decideRequest({ pathname, isAuthenticated })
+function decide(
+  pathname: string,
+  isAuthenticated = false,
+  isAdmin = false
+) {
+  return decideRequest({ pathname, isAuthenticated, isAdmin })
 }
 
 describe("proxy request policy", () => {
@@ -48,5 +52,39 @@ describe("proxy request policy", () => {
   it("allows authenticated requests everywhere", () => {
     expect(decide("/", true)).toBe("allow")
     expect(decide("/api/opportunities", true)).toBe("allow")
+  })
+
+  it("detects the administrator-only paths", () => {
+    expect(isAdminOnlyPath("/administration")).toBe(true)
+    expect(isAdminOnlyPath("/administration/")).toBe(true)
+    expect(isAdminOnlyPath("/api/admin")).toBe(true)
+    expect(isAdminOnlyPath("/api/admin/audit-events")).toBe(true)
+    expect(isAdminOnlyPath("/api/admin/exports/suppliers")).toBe(true)
+    expect(isAdminOnlyPath("/")).toBe(false)
+    expect(isAdminOnlyPath("/administrative")).toBe(false)
+    expect(isAdminOnlyPath("/api/administration")).toBe(false)
+  })
+
+  it("redirects a non-administrator away from the administration page", () => {
+    expect(decide("/administration", true)).toBe("redirect-to-access-denied")
+    expect(decide("/administration/", true)).toBe(
+      "redirect-to-access-denied"
+    )
+  })
+
+  it("returns 403 to a non-administrator on admin APIs", () => {
+    expect(decide("/api/admin/audit-events", true)).toBe("forbidden-api")
+    expect(decide("/api/admin/system-status", true)).toBe("forbidden-api")
+  })
+
+  it("allows an administrator on admin paths", () => {
+    expect(decide("/administration", true, true)).toBe("allow")
+    expect(decide("/api/admin/audit-events", true, true)).toBe("allow")
+    expect(decide("/api/admin/exports/suppliers", true, true)).toBe("allow")
+  })
+
+  it("still sends anonymous admin requests to sign-in", () => {
+    expect(decide("/administration")).toBe("redirect-to-sign-in")
+    expect(decide("/api/admin/audit-events")).toBe("unauthorized-api")
   })
 })
