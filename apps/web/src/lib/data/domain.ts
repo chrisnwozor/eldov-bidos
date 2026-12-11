@@ -100,6 +100,48 @@ export type {
 } from "@/lib/demo-opportunity-store"
 
 export {
+  contractMilestoneStatuses,
+  contractStatuses,
+  contractStatusLabels,
+  filterContracts,
+  formatMoneyMinor,
+  getContractEndDays,
+  getContractTotals,
+  getDefaultContractFilters,
+  hasActiveContractFilters,
+  isContractEndingWithin,
+  milestoneStatusLabels,
+  parseMoneyToMinor,
+} from "@/lib/contracts"
+export type {
+  Contract,
+  ContractFilters,
+  ContractMilestone,
+  ContractMilestoneStatus,
+  ContractRecord,
+  ContractStatus,
+  ContractTotals,
+} from "@/lib/contracts"
+
+export {
+  countActiveSuppliers,
+  filterSuppliers,
+  getAverageSupplierRating,
+  getDefaultSupplierFilters,
+  getSupplierRatingLabel,
+  hasActiveSupplierFilters,
+  supplierCategories,
+  supplierStatuses,
+} from "@/lib/suppliers"
+export type {
+  Supplier,
+  SupplierCategory,
+  SupplierFilters,
+  SupplierInput,
+  SupplierStatus,
+} from "@/lib/suppliers"
+
+export {
   complianceDocumentCategories,
   complianceDocumentStatuses,
   complianceDocumentTypeMetadata,

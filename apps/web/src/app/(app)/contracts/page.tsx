@@ -1,10 +1,11 @@
-import { SectionPlaceholder } from "@/components/layout/section-placeholder"
+import { ContractsClient } from "@/components/contracts/contracts-client"
 
-export default function ContractsPage() {
-  return (
-    <SectionPlaceholder
-      title="Contracts"
-      description="Monitor awarded tenders, execution obligations and contract records."
-    />
-  )
+export default async function ContractsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ opportunityId?: string }>
+}) {
+  const { opportunityId } = await searchParams
+
+  return <ContractsClient initialOpportunityId={opportunityId} />
 }

@@ -51,6 +51,8 @@ export function OpportunitiesTable({
   onEdit,
   onDuplicate,
   onArchive,
+  onRestore,
+  isArchivedView = false,
 }: {
   opportunities: readonly Opportunity[]
   totalCount: number
@@ -59,6 +61,8 @@ export function OpportunitiesTable({
   onEdit: (opportunity: Opportunity) => void
   onDuplicate: (opportunity: Opportunity) => void
   onArchive: (opportunityId: string) => void
+  onRestore?: (opportunityId: string) => void
+  isArchivedView?: boolean
 }) {
   const router = useRouter()
 
@@ -71,6 +75,10 @@ export function OpportunitiesTable({
   }
 
   function navigateToOpportunity(opportunity: Opportunity) {
+    if (isArchivedView) {
+      return
+    }
+
     router.push(getOpportunityHref(opportunity))
   }
 
@@ -89,10 +97,12 @@ export function OpportunitiesTable({
       <CardHeader className="border-b border-zinc-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <CardTitle className="text-base font-semibold tracking-normal text-zinc-950">
-            Tender Opportunities
+            {isArchivedView ? "Archived Opportunities" : "Tender Opportunities"}
           </CardTitle>
           <CardDescription className="mt-1 text-sm text-zinc-500">
-            Showing {opportunities.length} of {totalCount} tender records.
+            {isArchivedView
+              ? `Showing ${opportunities.length} of ${totalCount} archived records. Restore one to return it to the pipeline.`
+              : `Showing ${opportunities.length} of ${totalCount} tender records.`}
           </CardDescription>
         </div>
       </CardHeader>
@@ -168,11 +178,14 @@ export function OpportunitiesTable({
                       <SearchIcon className="size-5" />
                     </span>
                     <h2 className="mt-3 text-sm font-semibold text-zinc-950">
-                      No opportunities match these filters
+                      {isArchivedView
+                        ? "No archived opportunities"
+                        : "No opportunities match these filters"}
                     </h2>
                     <p className="mt-1 text-sm leading-6 text-zinc-500">
-                      Clear or adjust the search, stage, category, owner or
-                      deadline filter to review the tender pipeline.
+                      {isArchivedView
+                        ? "Archived tenders appear here. Archive an active opportunity to move it into this view."
+                        : "Clear or adjust the search, stage, category, owner or deadline filter to review the tender pipeline."}
                     </p>
                   </div>
                 </TableCell>
@@ -184,7 +197,7 @@ export function OpportunitiesTable({
                 const deadlineIsCritical =
                   Boolean(opportunity.deadline) &&
                   (deadlineStatus === "Overdue" || deadlineStatus === "Urgent")
-                const hasDetailRoute = true
+                const hasDetailRoute = !isArchivedView
 
                 return (
                   <TableRow
@@ -331,9 +344,18 @@ export function OpportunitiesTable({
                     >
                       <OpportunityRowActionsMenu
                         opportunity={opportunity}
-                        onEdit={onEdit}
-                        onDuplicate={onDuplicate}
-                        onArchive={(item) => onArchive(item.id)}
+                        isArchived={isArchivedView}
+                        {...(isArchivedView
+                          ? {
+                              onRestore: (item: Opportunity) =>
+                                onRestore?.(item.id),
+                            }
+                          : {
+                              onEdit,
+                              onDuplicate,
+                              onArchive: (item: Opportunity) =>
+                                onArchive(item.id),
+                            })}
                       />
                     </TableCell>
                   </TableRow>

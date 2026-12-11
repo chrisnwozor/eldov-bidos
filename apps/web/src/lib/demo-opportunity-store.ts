@@ -252,6 +252,7 @@ export type OpportunitySubmissionRecordInput = Omit<
 export type DemoOpportunityStoreState = {
   version: 1
   opportunities: Opportunity[]
+  archivedOpportunities: Opportunity[]
   intakeReviews: TenderIntakeReview[]
   complianceReviews: OpportunityComplianceReviewRecord[]
   assessments: OpportunityAssessmentRecord[]
@@ -758,6 +759,7 @@ export function createDefaultDemoOpportunityState(): DemoOpportunityStoreState {
   return {
     version: 1,
     opportunities,
+    archivedOpportunities: [],
     intakeReviews,
     complianceReviews: [],
     assessments: opportunities.map((opportunity) =>
@@ -1173,6 +1175,7 @@ export function parseStoredOpportunityState(value: string): DemoOpportunityStore
     }
 
     const opportunities = parsed.opportunities
+    const archivedOpportunities = parsed.archivedOpportunities
     const intakeReviews = parsed.intakeReviews
     const complianceReviews = parsed.complianceReviews
     const assessments = parsed.assessments
@@ -1185,6 +1188,9 @@ export function parseStoredOpportunityState(value: string): DemoOpportunityStore
     return normalizeState({
       version: 1,
       opportunities: opportunities.filter(isOpportunity).map(cloneOpportunity),
+      archivedOpportunities: Array.isArray(archivedOpportunities)
+        ? archivedOpportunities.filter(isOpportunity).map(cloneOpportunity)
+        : [],
       intakeReviews: intakeReviews
         .filter(isTenderIntakeReview)
         .map(cloneTenderIntakeReview),
@@ -1213,7 +1219,19 @@ function normalizeState(
   state: DemoOpportunityStoreState
 ): DemoOpportunityStoreState {
   const defaults = createDefaultDemoOpportunityState()
-  const opportunityIds = new Set(state.opportunities.map((item) => item.id))
+  const archivedOpportunities = state.archivedOpportunities
+    .filter(
+      (opportunity) =>
+        !state.opportunities.some((item) => item.id === opportunity.id)
+    )
+    .map(cloneOpportunity)
+  const archivedIds = new Set(
+    archivedOpportunities.map((opportunity) => opportunity.id)
+  )
+  const opportunityIds = new Set([
+    ...state.opportunities.map((item) => item.id),
+    ...archivedIds,
+  ])
   const reviewIds = new Set(state.intakeReviews.map((item) => item.opportunityId))
   const complianceReviewByOpportunityId = new Map<
     string,
@@ -1267,7 +1285,11 @@ function normalizeState(
   const intakeReviews = [
     ...state.intakeReviews.map(cloneTenderIntakeReview),
     ...defaults.intakeReviews
-      .filter((review) => !reviewIds.has(review.opportunityId))
+      .filter(
+        (review) =>
+          !reviewIds.has(review.opportunityId) &&
+          !archivedIds.has(review.opportunityId)
+      )
       .map(cloneTenderIntakeReview),
   ]
   const reviewByOpportunityId = new Map(
@@ -1277,6 +1299,7 @@ function normalizeState(
   return {
     version: 1,
     opportunities,
+    archivedOpportunities,
     intakeReviews,
     complianceReviews: Array.from(complianceReviewByOpportunityId.values()),
     assessments: [
@@ -1405,21 +1428,60 @@ function upsertIntakeReview(review: TenderIntakeReview) {
 }
 
 function archiveOpportunity(opportunityId: string) {
+  setState((state) => {
+    const archived = state.opportunities.find(
+      (opportunity) => opportunity.id === opportunityId
+    )
+
+    return {
+      ...state,
+      opportunities: state.opportunities.filter(
+        (opportunity) => opportunity.id !== opportunityId
+      ),
+      archivedOpportunities: archived
+        ? [
+            cloneOpportunity(archived),
+            ...state.archivedOpportunities.filter(
+              (opportunity) => opportunity.id !== opportunityId
+            ),
+          ]
+        : state.archivedOpportunities,
+      complianceReviews: state.complianceReviews.filter(
+        (review) => review.opportunityId !== opportunityId
+      ),
+      assessments: state.assessments.filter(
+        (assessment) => assessment.opportunityId !== opportunityId
+      ),
+      submissions: state.submissions.filter(
+        (submission) => submission.opportunityId !== opportunityId
+      ),
+    }
+  })
+}
+
+function restoreOpportunity(opportunityId: string): Opportunity | null {
+  const archived = currentState.archivedOpportunities.find(
+    (opportunity) => opportunity.id === opportunityId
+  )
+
+  if (!archived) {
+    return null
+  }
+
   setState((state) => ({
     ...state,
-    opportunities: state.opportunities.filter(
+    opportunities: [
+      cloneOpportunity(archived),
+      ...state.opportunities.filter(
+        (opportunity) => opportunity.id !== opportunityId
+      ),
+    ],
+    archivedOpportunities: state.archivedOpportunities.filter(
       (opportunity) => opportunity.id !== opportunityId
     ),
-    complianceReviews: state.complianceReviews.filter(
-      (review) => review.opportunityId !== opportunityId
-    ),
-    assessments: state.assessments.filter(
-      (assessment) => assessment.opportunityId !== opportunityId
-    ),
-    submissions: state.submissions.filter(
-      (submission) => submission.opportunityId !== opportunityId
-    ),
   }))
+
+  return { ...archived }
 }
 
 function getSubmissionDeadlineDate(value: string) {
@@ -2388,6 +2450,7 @@ export const demoOpportunityStore = {
   upsertOpportunity,
   upsertIntakeReview,
   archiveOpportunity,
+  restoreOpportunity,
   saveIntakeReviewDraft,
   completeIntakeReview,
   saveComplianceRequirementReview,

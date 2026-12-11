@@ -1,5 +1,6 @@
 import { getDaysUntilExpiry } from "compliance-rules"
 
+import { getDaysUntil } from "@/lib/date-only"
 import type { ComplianceDocumentRecord } from "@/lib/demo-compliance-store"
 import type { Opportunity, OpportunityStage } from "@/lib/mock-data"
 import { opportunityStages } from "@/lib/mock-data"
@@ -45,8 +46,6 @@ export type WorkspaceReport = {
   complianceIssues: number
 }
 
-const millisecondsPerDay = 24 * 60 * 60 * 1000
-
 const complianceBucketIds = [
   "expired",
   "expiring-soon",
@@ -55,22 +54,6 @@ const complianceBucketIds = [
 ] as const
 
 type ComplianceBucketId = (typeof complianceBucketIds)[number]
-
-function getStartOfDay(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
-}
-
-function getDaysUntil(date: string, today: Date) {
-  const target = new Date(`${date}T00:00:00`)
-
-  if (Number.isNaN(target.getTime())) {
-    return null
-  }
-
-  return Math.ceil(
-    (target.getTime() - getStartOfDay(today).getTime()) / millisecondsPerDay
-  )
-}
 
 function getShare(count: number, total: number) {
   if (total <= 0) {

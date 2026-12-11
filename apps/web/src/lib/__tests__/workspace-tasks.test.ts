@@ -67,6 +67,7 @@ const workflowState: OpportunityWorkflowState = {
     createOpportunity("opp-bridge", "Bridge access roads"),
     createOpportunity("opp-cold-chain", "Cold chain units"),
   ],
+  archivedOpportunities: [],
   intakeReviews: [],
   complianceReviews: [],
   assessments: [

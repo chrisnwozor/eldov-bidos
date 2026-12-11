@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useState } from "react"
-import { ArrowLeftIcon, PencilIcon } from "lucide-react"
+import { ArrowLeftIcon, FileSignatureIcon, PencilIcon } from "lucide-react"
 
 import { useOpportunities, selectOpportunity } from "@/lib/data"
 import { AddOpportunityDialog } from "@/components/opportunities/add-opportunity-dialog"
@@ -26,6 +26,7 @@ import {
   stageStyles,
 } from "@/components/opportunities/opportunity-utils"
 import { OpportunityWorkflowNav } from "@/components/opportunities/opportunity-workflow-nav"
+import { OpportunitySuppliersPanel } from "@/components/opportunities/opportunity-suppliers-panel"
 import { cn } from "@/lib/utils"
 
 export function OpportunityDetailClient({
@@ -105,13 +106,32 @@ export function OpportunityDetailClient({
           </p>
           <OpportunityWorkflowNav opportunityId={opportunity.id} active="record" />
         </div>
-        <Button
-          className="w-full rounded-lg bg-slate-950 hover:bg-slate-800 sm:w-auto"
-          onClick={() => setIsEditing(true)}
-        >
-          <PencilIcon aria-hidden="true" />
-          Edit Opportunity
-        </Button>
+        <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row">
+          {opportunity.stage === "Submitted" ? (
+            <Button
+              variant="outline"
+              nativeButton={false}
+              className="w-full rounded-lg bg-white sm:w-auto"
+              render={
+                <Link
+                  href={`/contracts?opportunityId=${encodeURIComponent(
+                    opportunity.id
+                  )}`}
+                />
+              }
+            >
+              <FileSignatureIcon aria-hidden="true" />
+              Create contract
+            </Button>
+          ) : null}
+          <Button
+            className="w-full rounded-lg bg-slate-950 hover:bg-slate-800 sm:w-auto"
+            onClick={() => setIsEditing(true)}
+          >
+            <PencilIcon aria-hidden="true" />
+            Edit Opportunity
+          </Button>
+        </div>
       </section>
 
       <Card className="rounded-lg border border-zinc-200 bg-white shadow-xs ring-0">
@@ -182,6 +202,8 @@ export function OpportunityDetailClient({
           </dl>
         </CardContent>
       </Card>
+
+      <OpportunitySuppliersPanel opportunityId={opportunity.id} />
 
       <AddOpportunityDialog
         open={isEditing}

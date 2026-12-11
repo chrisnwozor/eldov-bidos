@@ -39,12 +39,37 @@ export function getStartOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }
 
-export function getDaysUntilExpiry(expiryDate: string, today = new Date()) {
-  const expiry = parseDateInputValue(expiryDate)
-  const current = getStartOfDay(today)
-  const millisecondsPerDay = 24 * 60 * 60 * 1000
+const millisecondsPerCalendarDay = 24 * 60 * 60 * 1000
 
-  return Math.ceil((expiry.getTime() - current.getTime()) / millisecondsPerDay)
+/**
+ * Whole calendar days from `from` to `targetDate` (a `YYYY-MM-DD` string).
+ *
+ * Only the calendar date counts. Both sides become a UTC midnight built from
+ * their local year, month and day, so a daylight saving change cannot add or
+ * remove a day. Returns null when the value is not a valid date.
+ */
+export function getCalendarDayDifference(
+  targetDate: string,
+  from: Date
+): number | null {
+  const target = parseDateInputValue(targetDate)
+
+  if (Number.isNaN(target.getTime())) {
+    return null
+  }
+
+  return Math.round(
+    (getUtcCalendarDay(target) - getUtcCalendarDay(from)) /
+      millisecondsPerCalendarDay
+  )
+}
+
+function getUtcCalendarDay(date: Date) {
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+}
+
+export function getDaysUntilExpiry(expiryDate: string, today = new Date()) {
+  return getCalendarDayDifference(expiryDate, today) ?? Number.NaN
 }
 
 export function getComplianceDocumentStatus(

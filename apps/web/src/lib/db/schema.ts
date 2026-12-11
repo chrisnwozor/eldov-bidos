@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   date,
   doublePrecision,
@@ -6,9 +7,19 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
 } from "drizzle-orm/pg-core"
+
+import type {
+  ContractMilestoneStatus,
+  ContractStatus,
+} from "@/lib/contracts"
+import type {
+  SupplierCategory,
+  SupplierStatus,
+} from "@/lib/suppliers"
 
 import type {
   ComplianceDocumentCategory,
@@ -129,12 +140,137 @@ export const complianceDocuments = pgTable(
   ]
 )
 
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    category: text("category").$type<SupplierCategory>().notNull(),
+    contactPerson: text("contact_person").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    email: text("email").notNull().default(""),
+    address: text("address").notNull().default(""),
+    registrationNumber: text("registration_number").notNull().default(""),
+    status: text("status").$type<SupplierStatus>().notNull().default("active"),
+    /** Optional 1-5 rating. NULL means not rated. */
+    rating: integer("rating"),
+    notes: text("notes").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("suppliers_status_idx").on(table.status),
+    index("suppliers_category_idx").on(table.category),
+    index("suppliers_name_idx").on(table.name),
+  ]
+)
+
+/**
+ * Links a supplier to an opportunity. Deactivating a supplier keeps the row,
+ * so the link history stays readable.
+ */
+export const opportunitySuppliers = pgTable(
+  "opportunity_suppliers",
+  {
+    opportunityId: text("opportunity_id")
+      .notNull()
+      .references(() => opportunities.id, { onDelete: "cascade" }),
+    supplierId: text("supplier_id")
+      .notNull()
+      .references(() => suppliers.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.opportunityId, table.supplierId] }),
+    index("opportunity_suppliers_supplier_idx").on(table.supplierId),
+  ]
+)
+
+export const contracts = pgTable(
+  "contracts",
+  {
+    id: text("id").primaryKey(),
+    /** Optional link to the opportunity that produced the contract. */
+    opportunityId: text("opportunity_id").references(() => opportunities.id, {
+      onDelete: "set null",
+    }),
+    agency: text("agency").notNull(),
+    contractNumber: text("contract_number").notNull(),
+    title: text("title").notNull(),
+    /** Value in integer minor units (kobo). See docs/ARCHITECTURE.md. */
+    valueMinor: bigint("value_minor", { mode: "number" })
+      .notNull()
+      .default(0),
+    currency: text("currency").$type<CurrencyCode>().notNull().default("NGN"),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date").notNull(),
+    status: text("status").$type<ContractStatus>().notNull().default("active"),
+    notes: text("notes").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("contracts_status_idx").on(table.status),
+    index("contracts_end_date_idx").on(table.endDate),
+    index("contracts_opportunity_idx").on(table.opportunityId),
+  ]
+)
+
+export const contractMilestones = pgTable(
+  "contract_milestones",
+  {
+    id: text("id").primaryKey(),
+    contractId: text("contract_id")
+      .notNull()
+      .references(() => contracts.id, { onDelete: "cascade" }),
+    description: text("description").notNull(),
+    dueDate: date("due_date").notNull(),
+    /** Amount in integer minor units (kobo). */
+    amountMinor: bigint("amount_minor", { mode: "number" })
+      .notNull()
+      .default(0),
+    status: text("status")
+      .$type<ContractMilestoneStatus>()
+      .notNull()
+      .default("pending"),
+    paidDate: date("paid_date"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("contract_milestones_contract_idx").on(table.contractId)]
+)
+
 export type OpportunityRow = typeof opportunities.$inferSelect
 export type OpportunityInsert = typeof opportunities.$inferInsert
 export type ComplianceDocumentRow = typeof complianceDocuments.$inferSelect
 export type ComplianceDocumentInsert = typeof complianceDocuments.$inferInsert
+export type SupplierRow = typeof suppliers.$inferSelect
+export type SupplierInsert = typeof suppliers.$inferInsert
+export type OpportunitySupplierRow = typeof opportunitySuppliers.$inferSelect
+export type ContractRow = typeof contracts.$inferSelect
+export type ContractInsert = typeof contracts.$inferInsert
+export type ContractMilestoneRow = typeof contractMilestones.$inferSelect
+export type ContractMilestoneInsert = typeof contractMilestones.$inferInsert
 
 export const databaseSchema = {
   opportunities,
   complianceDocuments,
+  suppliers,
+  opportunitySuppliers,
+  contracts,
+  contractMilestones,
 }

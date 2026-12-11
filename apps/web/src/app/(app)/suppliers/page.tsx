@@ -1,10 +1,5 @@
-import { SectionPlaceholder } from "@/components/layout/section-placeholder"
+import { SuppliersClient } from "@/components/suppliers/suppliers-client"
 
 export default function SuppliersPage() {
-  return (
-    <SectionPlaceholder
-      title="Suppliers"
-      description="Maintain supplier roles, eligibility evidence and consortium coordination."
-    />
-  )
+  return <SuppliersClient />
 }

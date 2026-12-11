@@ -1,7 +1,13 @@
+import type { ContractRecord } from "@/lib/contracts"
 import type {
   ComplianceDocumentRecord,
   Opportunity,
 } from "@/lib/data/domain"
+import {
+  getDaysUntil,
+  getStartOfDay,
+  pluralizeDays,
+} from "@/lib/date-only"
 
 /**
  * Pure notification rules for the header bell.
@@ -10,9 +16,17 @@ import type {
  * - compliance documents that are expired or expire within 30 days
  * - active opportunity deadlines within 7 days, plus overdue deadlines
  * - opportunities that wait for management approval
+ * - active contracts that end within 30 days
+ * - unpaid milestones that are overdue or due within 7 days
  */
 
-export type WorkspaceAlertCategory = "document" | "deadline" | "approval"
+export { getDaysUntil, getStartOfDay }
+
+export type WorkspaceAlertCategory =
+  | "document"
+  | "deadline"
+  | "approval"
+  | "contract"
 
 export type WorkspaceAlertTone = "critical" | "warning" | "info"
 
@@ -26,33 +40,13 @@ export type WorkspaceAlert = {
   dueDate: string | null
 }
 
-const millisecondsPerDay = 24 * 60 * 60 * 1000
-
 const toneRank: Record<WorkspaceAlertTone, number> = {
   critical: 0,
   warning: 1,
   info: 2,
 }
 
-export function getStartOfDay(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
-}
-
-export function getDaysUntil(date: string, today: Date) {
-  const target = new Date(`${date}T00:00:00`)
-
-  if (Number.isNaN(target.getTime())) {
-    return null
-  }
-
-  return Math.ceil(
-    (target.getTime() - getStartOfDay(today).getTime()) / millisecondsPerDay
-  )
-}
-
-function dayLabel(days: number) {
-  return Math.abs(days) === 1 ? "day" : "days"
-}
+const dayLabel = pluralizeDays
 
 function isActiveOpportunity(opportunity: Opportunity) {
   return opportunity.stage !== "Submitted" && opportunity.stage !== "Declined"
@@ -61,10 +55,12 @@ function isActiveOpportunity(opportunity: Opportunity) {
 export function getWorkspaceAlerts({
   opportunities,
   documents,
+  contracts = [],
   today = new Date(),
 }: {
   opportunities: readonly Opportunity[]
   documents: readonly ComplianceDocumentRecord[]
+  contracts?: readonly ContractRecord[]
   today?: Date
 }): WorkspaceAlert[] {
   const alerts: WorkspaceAlert[] = []
@@ -158,6 +154,68 @@ export function getWorkspaceAlerts({
         dueDate: opportunity.deadline ?? null,
       })
     }
+  })
+
+  contracts.forEach(({ contract, milestones }) => {
+    if (contract.status === "active") {
+      const daysUntilEnd = getDaysUntil(contract.endDate, today)
+
+      if (daysUntilEnd !== null && daysUntilEnd <= 30) {
+        const hasEnded = daysUntilEnd < 0
+
+        alerts.push({
+          id: `contract-ending-${contract.id}`,
+          category: "contract",
+          tone: hasEnded ? "critical" : "warning",
+          title: hasEnded
+            ? `${contract.title} contract has ended`
+            : `${contract.title} contract ends soon`,
+          description: hasEnded
+            ? `End date passed ${Math.abs(daysUntilEnd)} ${dayLabel(
+                daysUntilEnd
+              )} ago. Complete or extend the contract.`
+            : daysUntilEnd === 0
+              ? "Ends today. Confirm delivery and close the contract."
+              : `Ends in ${daysUntilEnd} ${dayLabel(
+                  daysUntilEnd
+                )}. Confirm delivery and close the contract.`,
+          href: `/contracts/${contract.id}`,
+          dueDate: contract.endDate,
+        })
+      }
+    }
+
+    milestones.forEach((milestone) => {
+      if (milestone.status === "paid" || !milestone.dueDate) {
+        return
+      }
+
+      const daysUntilDue = getDaysUntil(milestone.dueDate, today)
+
+      if (daysUntilDue === null || daysUntilDue > 7) {
+        return
+      }
+
+      const isOverdue = daysUntilDue < 0
+
+      alerts.push({
+        id: `contract-milestone-${milestone.id}`,
+        category: "contract",
+        tone: isOverdue ? "critical" : "warning",
+        title: isOverdue
+          ? `${milestone.description} is overdue`
+          : `${milestone.description} is due soon`,
+        description: isOverdue
+          ? `Milestone for ${contract.title} is ${Math.abs(
+              daysUntilDue
+            )} ${dayLabel(daysUntilDue)} past its due date.`
+          : `Milestone for ${contract.title} is due in ${daysUntilDue} ${dayLabel(
+              daysUntilDue
+            )}.`,
+        href: `/contracts/${contract.id}`,
+        dueDate: milestone.dueDate,
+      })
+    })
   })
 
   return alerts.sort((first, second) => {

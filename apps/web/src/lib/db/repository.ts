@@ -1,11 +1,24 @@
-import { and, count, eq } from "drizzle-orm"
+import { and, asc, count, eq, notInArray } from "drizzle-orm"
 
+import type {
+  Contract,
+  ContractMilestone,
+  ContractRecord,
+} from "@/lib/contracts"
+import type { Supplier, SupplierInput } from "@/lib/suppliers"
 import type { Database } from "@/lib/db/client"
 import {
   complianceDocuments,
+  contractMilestones,
+  contracts,
   opportunities,
+  opportunitySuppliers,
+  suppliers,
   type ComplianceDocumentRow,
+  type ContractMilestoneRow,
+  type ContractRow,
   type OpportunityRow,
+  type SupplierRow,
 } from "@/lib/db/schema"
 import type {
   ComplianceDocumentInput,
@@ -107,15 +120,22 @@ export function rowToOpportunityRecord(row: OpportunityRow): OpportunityRecord {
 }
 
 export async function listOpportunityRecords(
-  db: Database
+  db: Database,
+  status: "active" | "archived" = "active"
 ): Promise<OpportunityRecord[]> {
   const rows = await db
     .select()
     .from(opportunities)
-    .where(eq(opportunities.status, "active"))
+    .where(eq(opportunities.status, status))
     .orderBy(opportunities.createdAt)
 
   return rows.map(rowToOpportunityRecord)
+}
+
+export async function listArchivedOpportunityRecords(
+  db: Database
+): Promise<OpportunityRecord[]> {
+  return listOpportunityRecords(db, "archived")
 }
 
 export async function getOpportunityRecord(
@@ -131,13 +151,26 @@ export async function getOpportunityRecord(
   return row ? rowToOpportunityRecord(row) : null
 }
 
+/**
+ * Read the Postgres SQLSTATE from an error or one of its causes. Drizzle wraps
+ * driver errors, so the code can sit on the cause chain.
+ */
+function getPostgresErrorCode(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) {
+    return undefined
+  }
+
+  const record = error as { code?: unknown; cause?: unknown }
+
+  if (typeof record.code === "string" && /^[0-9A-Z]{5}$/.test(record.code)) {
+    return record.code
+  }
+
+  return getPostgresErrorCode(record.cause)
+}
+
 function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  )
+  return getPostgresErrorCode(error) === "23505"
 }
 
 export async function createOpportunityRecord(
@@ -224,6 +257,25 @@ export async function countOpportunityRecords(db: Database): Promise<number> {
   const [row] = await db.select({ value: count() }).from(opportunities)
 
   return row?.value ?? 0
+}
+
+/**
+ * Make an archived opportunity active again. Workflow records were kept in
+ * their JSONB columns while the row was archived, so restore brings them back.
+ */
+export async function restoreOpportunityRecord(
+  db: Database,
+  id: string
+): Promise<OpportunityRecord | null> {
+  const [row] = await db
+    .update(opportunities)
+    .set({ status: "active", updatedAt: new Date() })
+    .where(
+      and(eq(opportunities.id, id), eq(opportunities.status, "archived"))
+    )
+    .returning()
+
+  return row ? rowToOpportunityRecord(row) : null
 }
 
 function rowToComplianceDocumentRecord(
@@ -453,6 +505,411 @@ export async function clearComplianceDocument(
 
 export async function countComplianceDocuments(db: Database): Promise<number> {
   const [row] = await db.select({ value: count() }).from(complianceDocuments)
+
+  return row?.value ?? 0
+}
+
+function rowToSupplier(row: SupplierRow, opportunityIds: string[]): Supplier {
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    contactPerson: row.contactPerson,
+    phone: row.phone,
+    email: row.email,
+    address: row.address,
+    registrationNumber: row.registrationNumber,
+    status: row.status,
+    rating: row.rating,
+    notes: row.notes,
+    opportunityIds,
+  }
+}
+
+function toSupplierValues(input: SupplierInput) {
+  return {
+    name: input.name,
+    category: input.category,
+    contactPerson: input.contactPerson,
+    phone: input.phone,
+    email: input.email,
+    address: input.address,
+    registrationNumber: input.registrationNumber,
+    status: input.status,
+    rating: input.rating,
+    notes: input.notes,
+  }
+}
+
+async function listSupplierLinkMap(
+  db: Database
+): Promise<Map<string, string[]>> {
+  const links = await db.select().from(opportunitySuppliers)
+  const linkMap = new Map<string, string[]>()
+
+  links.forEach((link) => {
+    const existing = linkMap.get(link.supplierId) ?? []
+
+    linkMap.set(link.supplierId, [...existing, link.opportunityId])
+  })
+
+  return linkMap
+}
+
+export async function listSuppliers(db: Database): Promise<Supplier[]> {
+  const [rows, linkMap] = await Promise.all([
+    db.select().from(suppliers).orderBy(asc(suppliers.name)),
+    listSupplierLinkMap(db),
+  ])
+
+  return rows.map((row) => rowToSupplier(row, linkMap.get(row.id) ?? []))
+}
+
+export async function getSupplier(
+  db: Database,
+  id: string
+): Promise<Supplier | null> {
+  const [row] = await db
+    .select()
+    .from(suppliers)
+    .where(eq(suppliers.id, id))
+    .limit(1)
+
+  if (!row) {
+    return null
+  }
+
+  const links = await db
+    .select({ opportunityId: opportunitySuppliers.opportunityId })
+    .from(opportunitySuppliers)
+    .where(eq(opportunitySuppliers.supplierId, id))
+
+  return rowToSupplier(
+    row,
+    links.map((link) => link.opportunityId)
+  )
+}
+
+export async function createSupplierRecord(
+  db: Database,
+  id: string,
+  input: SupplierInput
+): Promise<Supplier | null> {
+  try {
+    const [row] = await db
+      .insert(suppliers)
+      .values({ id, ...toSupplierValues(input) })
+      .returning()
+
+    return row ? rowToSupplier(row, []) : null
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return null
+    }
+
+    throw error
+  }
+}
+
+export async function updateSupplierRecord(
+  db: Database,
+  id: string,
+  input: SupplierInput
+): Promise<Supplier | null> {
+  const [row] = await db
+    .update(suppliers)
+    .set({ ...toSupplierValues(input), updatedAt: new Date() })
+    .where(eq(suppliers.id, id))
+    .returning()
+
+  if (!row) {
+    return null
+  }
+
+  return getSupplier(db, id)
+}
+
+/** Deactivate instead of deleting so linked history stays readable. */
+export async function deactivateSupplierRecord(
+  db: Database,
+  id: string
+): Promise<boolean> {
+  const rows = await db
+    .update(suppliers)
+    .set({ status: "inactive", updatedAt: new Date() })
+    .where(and(eq(suppliers.id, id), eq(suppliers.status, "active")))
+    .returning({ id: suppliers.id })
+
+  return rows.length > 0
+}
+
+export async function listOpportunitySupplierIds(
+  db: Database,
+  opportunityId: string
+): Promise<string[]> {
+  const links = await db
+    .select({ supplierId: opportunitySuppliers.supplierId })
+    .from(opportunitySuppliers)
+    .where(eq(opportunitySuppliers.opportunityId, opportunityId))
+
+  return links.map((link) => link.supplierId)
+}
+
+export async function linkSupplierToOpportunity(
+  db: Database,
+  opportunityId: string,
+  supplierId: string
+): Promise<boolean> {
+  const [supplier] = await db
+    .select({ id: suppliers.id })
+    .from(suppliers)
+    .where(eq(suppliers.id, supplierId))
+    .limit(1)
+  const [opportunity] = await db
+    .select({ id: opportunities.id })
+    .from(opportunities)
+    .where(eq(opportunities.id, opportunityId))
+    .limit(1)
+
+  if (!supplier || !opportunity) {
+    return false
+  }
+
+  await db
+    .insert(opportunitySuppliers)
+    .values({ opportunityId, supplierId })
+    .onConflictDoNothing()
+
+  return true
+}
+
+export async function unlinkSupplierFromOpportunity(
+  db: Database,
+  opportunityId: string,
+  supplierId: string
+): Promise<boolean> {
+  const rows = await db
+    .delete(opportunitySuppliers)
+    .where(
+      and(
+        eq(opportunitySuppliers.opportunityId, opportunityId),
+        eq(opportunitySuppliers.supplierId, supplierId)
+      )
+    )
+    .returning({ supplierId: opportunitySuppliers.supplierId })
+
+  return rows.length > 0
+}
+
+export async function countSuppliers(db: Database): Promise<number> {
+  const [row] = await db.select({ value: count() }).from(suppliers)
+
+  return row?.value ?? 0
+}
+
+function rowToContract(row: ContractRow): Contract {
+  return {
+    id: row.id,
+    opportunityId: row.opportunityId ?? null,
+    agency: row.agency,
+    contractNumber: row.contractNumber,
+    title: row.title,
+    valueMinor: Number(row.valueMinor),
+    currency: row.currency,
+    startDate: row.startDate,
+    endDate: row.endDate,
+    status: row.status,
+    notes: row.notes,
+  }
+}
+
+function rowToContractMilestone(row: ContractMilestoneRow): ContractMilestone {
+  return {
+    id: row.id,
+    contractId: row.contractId,
+    description: row.description,
+    dueDate: row.dueDate,
+    amountMinor: Number(row.amountMinor),
+    status: row.status,
+    paidDate: row.paidDate ?? null,
+  }
+}
+
+function toContractValues(contract: Contract) {
+  return {
+    opportunityId: contract.opportunityId,
+    agency: contract.agency,
+    contractNumber: contract.contractNumber,
+    title: contract.title,
+    valueMinor: contract.valueMinor,
+    currency: contract.currency,
+    startDate: contract.startDate,
+    endDate: contract.endDate,
+    status: contract.status,
+    notes: contract.notes,
+  }
+}
+
+function toMilestoneValues(milestone: ContractMilestone, contractId: string) {
+  return {
+    id: milestone.id,
+    contractId,
+    description: milestone.description,
+    dueDate: milestone.dueDate,
+    amountMinor: milestone.amountMinor,
+    status: milestone.status,
+    paidDate: milestone.paidDate,
+  }
+}
+
+export async function listContractRecords(
+  db: Database
+): Promise<ContractRecord[]> {
+  const [contractRows, milestoneRows] = await Promise.all([
+    db.select().from(contracts).orderBy(asc(contracts.endDate)),
+    db
+      .select()
+      .from(contractMilestones)
+      .orderBy(asc(contractMilestones.dueDate)),
+  ])
+  const milestonesByContractId = new Map<string, ContractMilestone[]>()
+
+  milestoneRows.forEach((row) => {
+    const existing = milestonesByContractId.get(row.contractId) ?? []
+
+    milestonesByContractId.set(row.contractId, [
+      ...existing,
+      rowToContractMilestone(row),
+    ])
+  })
+
+  return contractRows.map((row) => ({
+    contract: rowToContract(row),
+    milestones: milestonesByContractId.get(row.id) ?? [],
+  }))
+}
+
+export async function getContractRecord(
+  db: Database,
+  id: string
+): Promise<ContractRecord | null> {
+  const [row] = await db
+    .select()
+    .from(contracts)
+    .where(eq(contracts.id, id))
+    .limit(1)
+
+  if (!row) {
+    return null
+  }
+
+  const milestoneRows = await db
+    .select()
+    .from(contractMilestones)
+    .where(eq(contractMilestones.contractId, id))
+    .orderBy(asc(contractMilestones.dueDate))
+
+  return {
+    contract: rowToContract(row),
+    milestones: milestoneRows.map(rowToContractMilestone),
+  }
+}
+
+export async function createContractRecord(
+  db: Database,
+  record: ContractRecord
+): Promise<ContractRecord | null> {
+  try {
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(contracts)
+        .values({ id: record.contract.id, ...toContractValues(record.contract) })
+
+      if (record.milestones.length > 0) {
+        await tx
+          .insert(contractMilestones)
+          .values(
+            record.milestones.map((milestone) =>
+              toMilestoneValues(milestone, record.contract.id)
+            )
+          )
+      }
+    })
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return null
+    }
+
+    throw error
+  }
+
+  return getContractRecord(db, record.contract.id)
+}
+
+/**
+ * Replace the contract fields and reconcile its milestones in one transaction:
+ * milestones in the payload are inserted or updated, and stored milestones
+ * that are absent from the payload are removed.
+ */
+export async function replaceContractRecord(
+  db: Database,
+  record: ContractRecord
+): Promise<ContractRecord | null> {
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(contracts)
+      .set({ ...toContractValues(record.contract), updatedAt: new Date() })
+      .where(eq(contracts.id, record.contract.id))
+      .returning({ id: contracts.id })
+
+    if (!row) {
+      return false
+    }
+
+    const keptIds = record.milestones.map((milestone) => milestone.id)
+
+    if (keptIds.length === 0) {
+      await tx
+        .delete(contractMilestones)
+        .where(eq(contractMilestones.contractId, record.contract.id))
+    } else {
+      await tx
+        .delete(contractMilestones)
+        .where(
+          and(
+            eq(contractMilestones.contractId, record.contract.id),
+            notInArray(contractMilestones.id, keptIds)
+          )
+        )
+    }
+
+    for (const milestone of record.milestones) {
+      const values = toMilestoneValues(milestone, record.contract.id)
+
+      await tx
+        .insert(contractMilestones)
+        .values(values)
+        .onConflictDoUpdate({
+          target: contractMilestones.id,
+          set: {
+            description: values.description,
+            dueDate: values.dueDate,
+            amountMinor: values.amountMinor,
+            status: values.status,
+            paidDate: values.paidDate,
+            updatedAt: new Date(),
+          },
+        })
+    }
+
+    return true
+  })
+
+  return updated ? getContractRecord(db, record.contract.id) : null
+}
+
+export async function countContracts(db: Database): Promise<number> {
+  const [row] = await db.select({ value: count() }).from(contracts)
 
   return row?.value ?? 0
 }

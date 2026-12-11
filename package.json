@@ -12,6 +12,7 @@
     "lint": "npm run lint --workspaces --if-present",
     "start": "npm run start --workspace=web",
     "test": "npm run build --workspace=compliance-rules && npm run test --workspaces --if-present",
+    "test:tz": "npm run build --workspace=compliance-rules && TZ=America/Toronto npm run test --workspaces --if-present && TZ=Africa/Lagos npm run test --workspaces --if-present && TZ=UTC npm run test --workspaces --if-present",
     "typecheck": "npm run build --workspace=compliance-rules && npm run typecheck --workspaces --if-present",
     "postinstall": "npm run build --workspace=compliance-rules"
   },

@@ -108,7 +108,7 @@ describe("OpportunityRowActionsMenu", () => {
     expect(onEdit).toHaveBeenCalledWith(opportunity)
   })
 
-  it("calls the archive handler with the opportunity", async () => {
+  it("asks for confirmation before archiving", async () => {
     const browser = userEvent.setup()
     const onArchive = vi.fn()
 
@@ -127,7 +127,52 @@ describe("OpportunityRowActionsMenu", () => {
     )
     await browser.click(await screen.findByText("Archive"))
 
+    expect(onArchive).not.toHaveBeenCalled()
+    expect(
+      await screen.findByRole("heading", { name: "Archive this opportunity?" })
+    ).toBeInTheDocument()
+
+    await browser.click(screen.getByRole("button", { name: "Keep active" }))
+
+    expect(onArchive).not.toHaveBeenCalled()
+
+    await browser.click(
+      screen.getByRole("button", {
+        name: `Open actions for ${opportunity.title}`,
+      })
+    )
+    await browser.click(await screen.findByText("Archive"))
+    await browser.click(
+      screen.getByRole("button", { name: "Archive opportunity" })
+    )
+
     expect(onArchive).toHaveBeenCalledWith(opportunity)
+  })
+
+  it("offers restore only for an archived record", async () => {
+    const browser = userEvent.setup()
+    const onRestore = vi.fn()
+
+    render(
+      <OpportunityRowActionsMenu
+        opportunity={opportunity}
+        isArchived
+        onRestore={onRestore}
+      />
+    )
+
+    await browser.click(
+      screen.getByRole("button", {
+        name: `Open actions for ${opportunity.title}`,
+      })
+    )
+
+    expect(screen.queryByText("Open record")).toBeNull()
+    expect(screen.queryByText("Archive")).toBeNull()
+
+    await browser.click(await screen.findByText("Restore"))
+
+    expect(onRestore).toHaveBeenCalledWith(opportunity)
   })
 
   it("omits edit and archive when the page has no handlers", async () => {

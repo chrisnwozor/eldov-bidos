@@ -1,7 +1,15 @@
 import { appConfig } from "@/lib/env"
 import { createHttpComplianceDocumentRepository, createHttpOpportunityRepository } from "@/lib/data/http-repository"
+import {
+  createHttpContractRepository,
+  createHttpSupplierRepository,
+} from "@/lib/data/http-procurement-repository"
 import { createLocalComplianceDocumentRepository } from "@/lib/data/local-compliance-repository"
 import { createLocalOpportunityRepository } from "@/lib/data/local-opportunity-repository"
+import {
+  createLocalContractRepository,
+  createLocalSupplierRepository,
+} from "@/lib/data/local-procurement-repository"
 import type { DataRepository } from "@/lib/data/repository"
 
 /**
@@ -16,12 +24,16 @@ function createActiveRepository(): DataRepository {
     return {
       opportunities: createHttpOpportunityRepository(),
       complianceDocuments: createHttpComplianceDocumentRepository(),
+      suppliers: createHttpSupplierRepository(),
+      contracts: createHttpContractRepository(),
     }
   }
 
   return {
     opportunities: createLocalOpportunityRepository(),
     complianceDocuments: createLocalComplianceDocumentRepository(),
+    suppliers: createLocalSupplierRepository(),
+    contracts: createLocalContractRepository(),
   }
 }
 

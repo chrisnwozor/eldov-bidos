@@ -35,6 +35,7 @@ export function useOpportunities() {
     createOpportunity: repository.create,
     updateOpportunity: repository.update,
     deleteOpportunity: repository.delete,
+    restoreOpportunity: repository.restore,
     saveIntakeReviewDraft: repository.saveIntakeReviewDraft,
     completeIntakeReview: repository.completeIntakeReview,
     stageTenderUpload: repository.stageTenderUpload,
@@ -49,6 +50,60 @@ export function useOpportunities() {
     saveSubmissionChecklistItem: repository.saveSubmissionChecklistItem,
     markOpportunityReadyForSubmission: repository.markReadyForSubmission,
     recordOpportunitySubmission: repository.recordSubmission,
+  }
+}
+
+export function useSuppliers() {
+  const repository = dataRepository.suppliers
+  const state = useSyncExternalStore(
+    repository.subscribe,
+    repository.getSnapshot,
+    repository.getServerSnapshot
+  )
+  const isHydrated = useSyncExternalStore(
+    repository.subscribe,
+    repository.getIsHydrated,
+    repository.getIsHydratedServer
+  )
+
+  useEffect(() => {
+    void repository.initialize()
+  }, [repository])
+
+  return {
+    state,
+    isHydrated,
+    createSupplier: repository.create,
+    updateSupplier: repository.update,
+    deactivateSupplier: repository.deactivate,
+    listSuppliersForOpportunity: repository.listForOpportunity,
+    linkSupplierToOpportunity: repository.linkToOpportunity,
+    unlinkSupplierFromOpportunity: repository.unlinkFromOpportunity,
+  }
+}
+
+export function useContracts() {
+  const repository = dataRepository.contracts
+  const state = useSyncExternalStore(
+    repository.subscribe,
+    repository.getSnapshot,
+    repository.getServerSnapshot
+  )
+  const isHydrated = useSyncExternalStore(
+    repository.subscribe,
+    repository.getIsHydrated,
+    repository.getIsHydratedServer
+  )
+
+  useEffect(() => {
+    void repository.initialize()
+  }, [repository])
+
+  return {
+    state,
+    isHydrated,
+    createContract: repository.create,
+    updateContract: repository.update,
   }
 }
 

@@ -8,6 +8,11 @@
  */
 export { dataRepository } from "@/lib/data/active-repository"
 export { selectIntakeReview, selectOpportunity } from "@/lib/data/selectors"
-export { useComplianceDocuments, useOpportunities } from "@/lib/data/hooks"
+export {
+  useComplianceDocuments,
+  useContracts,
+  useOpportunities,
+  useSuppliers,
+} from "@/lib/data/hooks"
 export * from "@/lib/data/domain"
 export type * from "@/lib/data/repository"

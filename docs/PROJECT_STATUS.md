@@ -18,7 +18,7 @@ NOT BUILT. The default data source remains the browser demo store.
 
 ## Current Branch And Repository Structure
 
-Current branch: `feat/round1-make-everything-work`
+Current branch: `feat/round2-suppliers-contracts`
 
 - `apps/web/` - the Next.js application.
 - `apps/alerts/` - the Azure Functions app that sends the daily compliance
@@ -38,14 +38,17 @@ Current branch: `feat/round1-make-everything-work`
 - `apps/web/src/components/` - layout, dashboard, opportunities, compliance and
   shadcn/ui-style components.
 - `apps/web/src/lib/` - demo stores, seed data, pure domain rules, navigation and
-  utilities.
+  utilities. `suppliers.ts` and `contracts.ts` hold the supplier, contract and
+  integer-minor-unit money rules.
+- `apps/web/src/components/suppliers/` and `components/contracts/` - supplier and
+  contract lists, dialogs and detail views.
 - `apps/web/src/lib/data/` - data-access contract, local and HTTP repository
   implementations, selectors and React hooks. This is the UI's only data boundary.
 - `apps/web/src/lib/db/` - Drizzle schema, PostgreSQL client, startup migrations
   and database repository functions.
 - `apps/web/src/lib/api/` - Zod API contracts and request handlers.
 - `apps/web/src/app/api/` - App Router route handlers for opportunities,
-  compliance documents and health.
+  compliance documents, suppliers, contracts and health.
 - `apps/web/drizzle/` - committed SQL migrations and the drizzle-kit journal.
 - `apps/web/scripts/seed.ts` - demo data seed for empty tables.
 - `apps/web/src/instrumentation.ts` - Node.js startup migration hook.
@@ -278,6 +281,52 @@ rounds.
   aggregation, filters, sorting and toggle payloads, report calculations, and
   the shared row menu actions.
 
+## Round 2 Outcome: Suppliers And Contracts
+
+Round 2 replaces the Suppliers and Contracts placeholders with database-backed
+features. Administration stays a placeholder. No Dockerfile, container
+definition, GitHub Actions workflow, Terraform or cloud code was added.
+
+- Database: migration `0001_fine_patch.sql` adds the `suppliers`, `contracts`,
+  `contract_milestones` and `opportunity_suppliers` tables. Existing tables and
+  data are unchanged. `opportunity_suppliers` is a composite-key join table with
+  foreign keys to both sides, so a deactivated supplier keeps every link.
+- Suppliers: `/suppliers` lists suppliers with search and category and status
+  filters, an add/edit dialog, and stacked cards below the `md` breakpoint. The
+  detail page `/suppliers/[id]` shows every field and the linked opportunities.
+  Suppliers are deactivated, never deleted.
+- Opportunity suppliers: the opportunity record page has a Suppliers panel that
+  links an active supplier and unlinks one.
+- Contracts: `/contracts` lists contracts with search, status and "ending within
+  60 days" filters, a create dialog, and cards below `md`. The detail page
+  `/contracts/[id]` shows the contract, its milestones, and paid versus
+  outstanding totals. A `Create contract` button on a `Submitted` opportunity
+  opens the contract dialog with the opportunity prefilled.
+- Milestones: description, due date, amount, status (pending, invoiced, paid)
+  and paid date. Zod requires a paid date when the status is paid.
+- Money: contract values and milestone amounts are stored as `bigint` integer
+  minor units (kobo). The reason is documented in `docs/ARCHITECTURE.md`.
+- API: `GET/POST /api/suppliers`, `GET/PUT/DELETE /api/suppliers/[id]` (DELETE
+  deactivates), `GET/POST /api/opportunities/[id]/suppliers`,
+  `DELETE /api/opportunities/[id]/suppliers/[supplierId]`, `GET/POST
+  /api/contracts`, `GET/PUT /api/contracts/[id]` and
+  `POST /api/opportunities/[id]/restore`. Every route checks the session and
+  validates the body with Zod.
+- Data layer: `SupplierRepository` and `ContractRepository` join the repository
+  contract, with localStorage and HTTP implementations. Screens do not change
+  between local and API modes.
+- Notifications: the header bell adds contract alerts for active contracts that
+  end within 30 days, and for unpaid milestones that are overdue or due within 7
+  days.
+- Archive improvements: archiving asks for confirmation, the opportunities page
+  has an Active/Archived view, and archived opportunities can be restored from
+  the row menu.
+- Seed: `npm run db:seed --workspace=web` inserts three demo suppliers, their
+  opportunity links and one demo contract with three milestones. It does this
+  only when the supplier and contract tables are empty.
+- Responsive layout: supplier and contract lists use tables from `md` and
+  stacked cards at phone width. Dialogs use one-column forms on small screens.
+
 ## Completed Prototype Modules
 
 - Professional application shell and dashboard:
@@ -338,8 +387,9 @@ rounds.
   notification service.
 - Compliance review, assessment and submission pages are client-only workflows
   without server authorization or durable persistence.
-- Suppliers, Contracts and Administration routes still render
-  `SectionPlaceholder` only. These three pages are reserved for later rounds.
+- The Administration route still renders `SectionPlaceholder` only. It is
+  reserved for round 3. Suppliers and Contracts are now built (see the Round 2
+  outcome).
 - The `NEXT_PUBLIC_DATA_SOURCE=api` option is implemented. It needs a reachable
   PostgreSQL database and the API routes. If the API is unavailable, screens show
   empty states or a generic compliance load error instead of falling back to local
@@ -389,12 +439,12 @@ rounds.
 
 - Runner: Vitest. The web app uses jsdom and React Testing Library; the shared
   package and the alerts app use the Node environment.
-- Root command: `npm test` runs every workspace: 214 tests across 27 files.
+- Root command: `npm test` runs every workspace: 268 tests across 31 files.
 - Web commands: `npm run test --workspace=web`,
   `npm run test:watch --workspace=web`.
 - Alerts commands: `npm run test --workspace=alerts`,
   `npm run test:watch --workspace=alerts`.
-- Current result: 162 web tests, 40 alerts tests and 12 shared rules tests.
+- Current result: 216 web tests, 40 alerts tests and 12 shared rules tests.
 - Covered: localStorage parsing/hydration/validation, repository hydration,
   writes and corrupt-storage recovery, generated intake reviews for manual
   opportunities, opportunity stage transitions, document expiry status and buckets,
@@ -417,6 +467,14 @@ rounds.
   avatar source, falls back to the email and initials, links Profile to
   `/profile`, links Support to the configured mail address, hides Support when
   no address is set, omits Workspace Settings, and calls sign-out.
+- Round 2 coverage: integer minor-unit money parsing and formatting, contract
+  totals, the 60 day ending filter and contract filters; supplier search and
+  filters, active counts and rating averages; supplier create/read/update/
+  deactivate and opportunity links on PGlite; contract create with milestones,
+  milestone reconciliation on replace and duplicate ids; archived opportunity
+  list and restore; supplier and contract API 200/201/204/400/404/409 paths;
+  401 responses for every new route; contract and milestone notification rules;
+  archive confirmation and restore row actions.
 - Round 1 coverage: workspace search matching, ranking and result limits;
   notification rules for expired and expiring documents, deadlines within 7
   days, overdue deadlines, approval queues and alert order; task aggregation
@@ -440,8 +498,9 @@ rounds.
   validates them at the API boundary.
 - There is no optimistic concurrency control. Two users who edit one opportunity
   at the same time can overwrite each other (last write wins).
-- Money values are stored as numbers/strings in demo records, not integer minor
-  units.
+- Contract values and milestone amounts are integer minor units. Opportunity
+  estimated values still use the older `double precision` column and formatted
+  `value` label, so opportunity money has not moved to integer minor units yet.
 - Opportunity workflow transitions are now validated on the server, but they
   are not yet written to an audit log.
 - Compliance matching is deterministic keyword/category matching, not
@@ -509,5 +568,6 @@ the shared backend:
   assessment scoring.
 - Add audit events for material writes.
 - Add optimistic concurrency control to prevent lost updates.
-- Move money values to integer minor units.
+- Move opportunity estimated values to integer minor units, as contracts already
+  do.
 - Keep the localStorage implementation as an explicit demo mode.
