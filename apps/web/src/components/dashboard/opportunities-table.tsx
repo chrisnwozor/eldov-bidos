@@ -1,13 +1,10 @@
 "use client"
 
-import Link from "next/link"
-import { ClipboardListIcon, MoreHorizontalIcon } from "lucide-react"
-
 import type { Opportunity, OpportunityStage } from "@/lib/data"
+import { OpportunityRowActionsMenu } from "@/components/opportunities/opportunity-row-actions"
 import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -15,13 +12,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import {
   Table,
   TableBody,
@@ -77,8 +67,12 @@ function getOwnerInitials(owner: string) {
 
 export function OpportunitiesTable({
   opportunities,
+  onEdit,
+  onArchive,
 }: {
   opportunities: readonly Opportunity[]
+  onEdit: (opportunity: Opportunity) => void
+  onArchive: (opportunity: Opportunity) => void
 }) {
   return (
     <Card className="min-w-0 rounded-lg border border-zinc-200 bg-white shadow-xs ring-0">
@@ -211,39 +205,11 @@ export function OpportunitiesTable({
                   </div>
                 </TableCell>
                 <TableCell className="px-4 py-3 text-right">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="rounded-md"
-                          aria-label={`Open actions for ${opportunity.title}`}
-                        />
-                      }
-                    >
-                      <MoreHorizontalIcon aria-hidden="true" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-44 rounded-lg">
-                      <DropdownMenuItem render={<Link href={`/opportunities/${opportunity.id}`} />}>
-                        Open Record
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        render={
-                          <Link
-                            href={`/opportunities/${opportunity.id}/assessment`}
-                          />
-                        }
-                      >
-                        <ClipboardListIcon aria-hidden="true" />
-                        Bid Assessment
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>Assign Owner</DropdownMenuItem>
-                      <DropdownMenuItem>Update Stage</DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem>Export Summary</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <OpportunityRowActionsMenu
+                    opportunity={opportunity}
+                    onEdit={onEdit}
+                    onArchive={onArchive}
+                  />
                 </TableCell>
               </TableRow>
             ))}

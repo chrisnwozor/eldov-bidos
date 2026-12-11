@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BellIcon, SearchIcon } from "lucide-react";
 
 import { getPageTitle } from "@/lib/navigation";
 import type { SignedInUser } from "@/lib/auth/user";
+import { GlobalSearch } from "@/components/layout/global-search";
+import { NotificationsMenu } from "@/components/layout/notifications-menu";
 import { UserMenu } from "@/components/layout/user-menu";
 import {
   Breadcrumb,
@@ -15,8 +16,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
 type AppHeaderProps = {
@@ -58,33 +57,9 @@ export function AppHeader({ user, supportEmail }: AppHeaderProps) {
           </div>
         </div>
         <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 md:flex md:w-auto md:flex-1 md:justify-end">
-          <div
-            role="search"
-            className="relative flex min-w-0 items-center md:flex-1 md:max-w-md"
-          >
-            <label htmlFor="global-search" className="sr-only">
-              Search Eldov BidOS
-            </label>
-            <SearchIcon
-              aria-hidden="true"
-              className="pointer-events-none absolute left-2.5 size-4 text-zinc-400"
-            />
-            <Input
-              id="global-search"
-              type="search"
-              placeholder="Search tenders, agencies, suppliers"
-              className="h-9 min-w-0 rounded-lg border-zinc-200 bg-white pl-8 text-sm shadow-xs"
-            />
-          </div>
-          <Button
-            variant="outline"
-            size="icon-lg"
-            aria-label="View notifications"
-            className="relative rounded-lg border-zinc-200 bg-white"
-          >
-            <BellIcon aria-hidden="true" />
-            <span className="absolute right-2 top-2 size-1.5 rounded-full bg-red-600" />
-          </Button>
+          {/* Remount on navigation so a search panel never stays open. */}
+          <GlobalSearch key={pathname} />
+          <NotificationsMenu />
           <UserMenu user={user} supportEmail={supportEmail} />
         </div>
       </div>

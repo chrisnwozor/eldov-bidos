@@ -2,23 +2,15 @@
 
 import { useRouter } from "next/navigation"
 import {
-  ArchiveIcon,
   ArrowDownIcon,
   ArrowUpIcon,
-  ClipboardCheckIcon,
-  ClipboardListIcon,
-  CopyIcon,
-  EyeIcon,
   FileTextIcon,
-  MoreHorizontalIcon,
-  PencilIcon,
   SearchIcon,
-  SendIcon,
-  ShieldCheckIcon,
 } from "lucide-react"
 
 import type { Opportunity } from "@/lib/data"
 import { cn } from "@/lib/utils"
+import { OpportunityRowActionsMenu } from "@/components/opportunities/opportunity-row-actions"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -29,13 +21,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -63,6 +48,7 @@ export function OpportunitiesTable({
   totalCount,
   deadlineSort,
   onDeadlineSortChange,
+  onEdit,
   onDuplicate,
   onArchive,
 }: {
@@ -70,6 +56,7 @@ export function OpportunitiesTable({
   totalCount: number
   deadlineSort: DeadlineSortDirection
   onDeadlineSortChange: (direction: DeadlineSortDirection) => void
+  onEdit: (opportunity: Opportunity) => void
   onDuplicate: (opportunity: Opportunity) => void
   onArchive: (opportunityId: string) => void
 }) {
@@ -198,7 +185,6 @@ export function OpportunitiesTable({
                   Boolean(opportunity.deadline) &&
                   (deadlineStatus === "Overdue" || deadlineStatus === "Urgent")
                 const hasDetailRoute = true
-                const canReviewIntake = opportunity.stage === "Intake Review"
 
                 return (
                   <TableRow
@@ -343,96 +329,12 @@ export function OpportunitiesTable({
                       className="sticky right-0 z-[1] bg-white px-4 py-2.5 text-right shadow-[-1px_0_0_#e4e4e7] group-hover:bg-zinc-50 group-focus-visible:bg-zinc-50"
                       onClick={(event) => event.stopPropagation()}
                     >
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              className="rounded-md"
-                              aria-label={`Open actions for ${opportunity.title}`}
-                            />
-                          }
-                        >
-                          <MoreHorizontalIcon aria-hidden="true" />
-                        </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-44 rounded-lg">
-                          {canReviewIntake ? (
-                            <DropdownMenuItem
-                              onClick={() =>
-                                router.push(
-                                  `/opportunities/${opportunity.id}/intake-review`
-                                )
-                              }
-                            >
-                              <ClipboardCheckIcon aria-hidden="true" />
-                              Review intake
-                            </DropdownMenuItem>
-                          ) : null}
-                          <DropdownMenuItem
-                            onClick={() =>
-                              router.push(
-                                `/opportunities/${opportunity.id}/compliance-review`
-                              )
-                            }
-                          >
-                            <ShieldCheckIcon aria-hidden="true" />
-                            Compliance Review
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() =>
-                              router.push(
-                                `/opportunities/${opportunity.id}/assessment`
-                              )
-                            }
-                          >
-                            <ClipboardListIcon aria-hidden="true" />
-                            Bid Assessment
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() =>
-                              router.push(
-                                `/opportunities/${opportunity.id}/submission`
-                              )
-                            }
-                          >
-                            <SendIcon aria-hidden="true" />
-                            Approvals & Submission
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => navigateToOpportunity(opportunity)}
-                            disabled={!hasDetailRoute}
-                          >
-                            <EyeIcon aria-hidden="true" />
-                            View
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() =>
-                              hasDetailRoute
-                                ? router.push(
-                                    `/opportunities/${opportunity.id}?mode=edit`
-                                  )
-                                : undefined
-                            }
-                            disabled={!hasDetailRoute}
-                          >
-                            <PencilIcon aria-hidden="true" />
-                            Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => onDuplicate(opportunity)}>
-                            <CopyIcon aria-hidden="true" />
-                            Duplicate
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            variant="destructive"
-                            onClick={() => onArchive(opportunity.id)}
-                          >
-                            <ArchiveIcon aria-hidden="true" />
-                            Archive
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <OpportunityRowActionsMenu
+                        opportunity={opportunity}
+                        onEdit={onEdit}
+                        onDuplicate={onDuplicate}
+                        onArchive={(item) => onArchive(item.id)}
+                      />
                     </TableCell>
                   </TableRow>
                 )

@@ -1,9 +1,13 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowLeftIcon } from "lucide-react"
+import { useState } from "react"
+import { ArrowLeftIcon, PencilIcon } from "lucide-react"
 
 import { useOpportunities, selectOpportunity } from "@/lib/data"
+import { AddOpportunityDialog } from "@/components/opportunities/add-opportunity-dialog"
+import type { AddOpportunityFormValues } from "@/components/opportunities/add-opportunity-dialog"
+import { buildOpportunityFromForm } from "@/components/opportunities/opportunity-utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -29,8 +33,20 @@ export function OpportunityDetailClient({
 }: {
   opportunityId: string
 }) {
-  const { state, isHydrated } = useOpportunities()
+  const { state, isHydrated, updateOpportunity } = useOpportunities()
   const opportunity = selectOpportunity(state, opportunityId)
+  const [isEditing, setIsEditing] = useState(false)
+
+  function handleSaveOpportunity(values: AddOpportunityFormValues) {
+    if (!opportunity) {
+      return
+    }
+
+    void updateOpportunity(
+      buildOpportunityFromForm(values, { base: opportunity })
+    )
+    setIsEditing(false)
+  }
 
   if (!isHydrated) {
     return (
@@ -89,14 +105,21 @@ export function OpportunityDetailClient({
           </p>
           <OpportunityWorkflowNav opportunityId={opportunity.id} active="record" />
         </div>
+        <Button
+          className="w-full rounded-lg bg-slate-950 hover:bg-slate-800 sm:w-auto"
+          onClick={() => setIsEditing(true)}
+        >
+          <PencilIcon aria-hidden="true" />
+          Edit Opportunity
+        </Button>
       </section>
 
       <Card className="rounded-lg border border-zinc-200 bg-white shadow-xs ring-0">
         <CardHeader className="border-b border-zinc-200">
           <CardTitle>Opportunity Record</CardTitle>
           <CardDescription>
-            Read-only record for the selected tender. Editing will be added with
-            the backend API in a later milestone.
+            Tender record for the selected opportunity. Use Edit to update the
+            details, or a workflow tab to continue the bid.
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-4">
@@ -159,6 +182,13 @@ export function OpportunityDetailClient({
           </dl>
         </CardContent>
       </Card>
+
+      <AddOpportunityDialog
+        open={isEditing}
+        onOpenChange={setIsEditing}
+        onSave={handleSaveOpportunity}
+        opportunity={opportunity}
+      />
     </div>
   )
 }

@@ -2,7 +2,10 @@ import type {
   CurrencyCode,
   DeadlineStatus,
   Opportunity,
+  OpportunityOwner,
   OpportunityStage,
+  ProcurementCategory,
+  TenderSource,
 } from "@/lib/data"
 
 export const dateFormatter = new Intl.DateTimeFormat("en-NG", {
@@ -162,4 +165,70 @@ export function createOpportunityId(title: string) {
     .slice(0, 48)
 
   return `opp-${slug || "new"}-${Date.now().toString(36)}`
+}
+
+export function getDateInputValue(date: Date) {
+  const year = date.getFullYear()
+  const month = `${date.getMonth() + 1}`.padStart(2, "0")
+  const day = `${date.getDate()}`.padStart(2, "0")
+
+  return `${year}-${month}-${day}`
+}
+
+/**
+ * Form values accepted by the add/edit opportunity dialog. The Zod schema in
+ * the dialog produces the same shape, so both clients can share this builder.
+ */
+export type OpportunityFormValues = {
+  title: string
+  agency: string
+  reference: string
+  category: ProcurementCategory
+  source: TenderSource
+  publicationDate: string
+  deadline: string
+  estimatedValue: string
+  currency: CurrencyCode
+  location: string
+  owner: OpportunityOwner
+  description: string
+}
+
+/**
+ * Build an opportunity record from form values. With a base record it edits in
+ * place and keeps workflow fields such as stage, readiness and upload name.
+ */
+export function buildOpportunityFromForm(
+  values: OpportunityFormValues,
+  options: { base?: Opportunity; today?: Date } = {}
+): Opportunity {
+  const { base } = options
+  const today = options.today ?? getToday()
+  const estimatedValue = Number(values.estimatedValue)
+
+  return {
+    id: base?.id ?? createOpportunityId(values.title),
+    reference: values.reference.trim(),
+    title: values.title.trim(),
+    agency: values.agency.trim(),
+    category: values.category,
+    source: values.source,
+    publicationDate: values.publicationDate,
+    deadline: values.deadline,
+    stage: base?.stage ?? "Intake",
+    readiness: base?.readiness ?? 25,
+    owner: values.owner,
+    estimatedValue,
+    currency: values.currency,
+    value: formatOpportunityValue(estimatedValue, values.currency),
+    location: values.location.trim(),
+    lastUpdated: getDateInputValue(today),
+    description: values.description.trim(),
+    ...(base?.lotNumber ? { lotNumber: base.lotNumber } : {}),
+    ...(base?.uploadedFileName
+      ? { uploadedFileName: base.uploadedFileName }
+      : {}),
+    ...(base?.submittedAt ? { submittedAt: base.submittedAt } : {}),
+    ...(base?.isTemporary ? { isTemporary: base.isTemporary } : {}),
+  }
 }

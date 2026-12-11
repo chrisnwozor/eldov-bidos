@@ -13,6 +13,7 @@ import {
 
 import type { Opportunity } from "@/lib/data"
 import { useOpportunities } from "@/lib/data"
+import { appConfig } from "@/lib/env"
 import { Button } from "@/components/ui/button"
 import { AddOpportunityDialog } from "@/components/opportunities/add-opportunity-dialog"
 import type { AddOpportunityFormValues } from "@/components/opportunities/add-opportunity-dialog"
@@ -23,8 +24,9 @@ import {
   type OpportunityFilters,
 } from "@/components/opportunities/opportunity-filter-toolbar"
 import {
+  buildOpportunityFromForm,
   createOpportunityId,
-  formatOpportunityValue,
+  getDateInputValue,
   getDaysUntil,
   getDeadlineStatus,
   getToday,
@@ -41,14 +43,6 @@ import {
 } from "@/components/opportunities/opportunities-table"
 import { UploadTenderDialog } from "@/components/opportunities/upload-tender-dialog"
 import type { CompletedTenderUpload } from "@/components/opportunities/upload-tender-dialog"
-
-function getDateInputValue(date: Date) {
-  const year = date.getFullYear()
-  const month = `${date.getMonth() + 1}`.padStart(2, "0")
-  const day = `${date.getDate()}`.padStart(2, "0")
-
-  return `${year}-${month}-${day}`
-}
 
 function getSummaryMetrics(
   opportunities: readonly Opportunity[],
@@ -181,10 +175,15 @@ export function OpportunitiesClient() {
     state,
     isHydrated,
     createOpportunity,
+    updateOpportunity,
     deleteOpportunity,
     stageTenderUpload,
   } = useOpportunities()
   const opportunities = state.opportunities
+  const dataSourceLabel =
+    appConfig.dataSource === "api"
+      ? "the shared database"
+      : "the local demo store"
   const [filters, setFilters] = useState<OpportunityFilters>(() =>
     getDefaultOpportunityFilters()
   )
@@ -193,6 +192,8 @@ export function OpportunitiesClient() {
   const [isLoading, setIsLoading] = useState(true)
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false)
+  const [editingOpportunity, setEditingOpportunity] =
+    useState<Opportunity | null>(null)
   const [localActionMessage, setLocalActionMessage] = useState<string | null>(
     null
   )
@@ -225,31 +226,20 @@ export function OpportunitiesClient() {
   }, [deadlineSort, filters, opportunities, today])
 
   function handleSaveOpportunity(values: AddOpportunityFormValues) {
-    const estimatedValue = Number(values.estimatedValue)
-    const newOpportunity: Opportunity = {
-      id: createOpportunityId(values.title),
-      reference: values.reference.trim(),
-      title: values.title.trim(),
-      agency: values.agency.trim(),
-      category: values.category,
-      source: values.source,
-      publicationDate: values.publicationDate,
-      deadline: values.deadline,
-      stage: "Intake",
-      readiness: 25,
-      owner: values.owner,
-      estimatedValue,
-      currency: values.currency,
-      value: formatOpportunityValue(estimatedValue, values.currency),
-      location: values.location.trim(),
-      lastUpdated: getDateInputValue(today),
-      description: values.description.trim(),
+    void createOpportunity(buildOpportunityFromForm(values, { today }))
+    setLocalActionMessage(`Opportunity saved to ${dataSourceLabel}.`)
+  }
+
+  function handleUpdateOpportunity(values: AddOpportunityFormValues) {
+    if (!editingOpportunity) {
+      return
     }
 
-    void createOpportunity(newOpportunity)
-    setLocalActionMessage(
-      "Opportunity saved to the local demo store."
+    void updateOpportunity(
+      buildOpportunityFromForm(values, { base: editingOpportunity, today })
     )
+    setEditingOpportunity(null)
+    showSuccessToast("Opportunity updated")
   }
 
   function handleDuplicateOpportunity(opportunity: Opportunity) {
@@ -265,12 +255,12 @@ export function OpportunitiesClient() {
     }
 
     void createOpportunity(duplicate)
-    setLocalActionMessage("Opportunity duplicated in the local demo store.")
+    setLocalActionMessage(`Opportunity duplicated in ${dataSourceLabel}.`)
   }
 
   function handleArchiveOpportunity(opportunityId: string) {
     void deleteOpportunity(opportunityId)
-    setLocalActionMessage("Opportunity archived locally for this session.")
+    setLocalActionMessage(`Opportunity archived in ${dataSourceLabel}.`)
   }
 
   function showSuccessToast(message: string) {
@@ -364,6 +354,7 @@ export function OpportunitiesClient() {
           totalCount={opportunities.length}
           deadlineSort={deadlineSort}
           onDeadlineSortChange={setDeadlineSort}
+          onEdit={setEditingOpportunity}
           onDuplicate={handleDuplicateOpportunity}
           onArchive={handleArchiveOpportunity}
         />
@@ -371,15 +362,28 @@ export function OpportunitiesClient() {
 
       {hasActiveOpportunityFilters(filters) && filteredOpportunities.length > 0 ? (
         <p className="text-xs text-zinc-500">
-          Filtered results are updated from centralized mock data in this
-          browser session and persisted in localStorage.
+          Filters apply immediately. Saved changes follow the active data
+          source.
         </p>
       ) : null}
 
       <AddOpportunityDialog
-        open={isAddDialogOpen}
-        onOpenChange={setIsAddDialogOpen}
-        onSave={handleSaveOpportunity}
+        open={isAddDialogOpen || editingOpportunity !== null}
+        onOpenChange={(open) => {
+          if (open) {
+            setIsAddDialogOpen(true)
+            return
+          }
+
+          setIsAddDialogOpen(false)
+          setEditingOpportunity(null)
+        }}
+        onSave={
+          editingOpportunity
+            ? handleUpdateOpportunity
+            : handleSaveOpportunity
+        }
+        opportunity={editingOpportunity}
       />
       <UploadTenderDialog
         open={isUploadDialogOpen}

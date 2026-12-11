@@ -1,7 +1,7 @@
 "use client"
 
 import { PlusIcon, UploadIcon } from "lucide-react"
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 
 import {
   countDocumentsNeedingExpiryAttention,
@@ -15,12 +15,17 @@ import {
   type Opportunity,
 } from "@/lib/data"
 import { appConfig } from "@/lib/env"
+import { AddOpportunityDialog } from "@/components/opportunities/add-opportunity-dialog"
+import type { AddOpportunityFormValues } from "@/components/opportunities/add-opportunity-dialog"
+import { UploadTenderDialog } from "@/components/opportunities/upload-tender-dialog"
+import type { CompletedTenderUpload } from "@/components/opportunities/upload-tender-dialog"
 import { AttentionPanel } from "@/components/dashboard/attention-panel"
 import { DocumentsExpiringPanel } from "@/components/dashboard/documents-expiring-panel"
 import { MetricCard } from "@/components/dashboard/metric-card"
 import { OpportunitiesTable } from "@/components/dashboard/opportunities-table"
 import { Button } from "@/components/ui/button"
 import {
+  buildOpportunityFromForm,
   getDaysUntil,
   getDeadlineHelper,
   getDeadlineStatus,
@@ -141,16 +146,32 @@ function getDeadlineAttentionItems(
         status: isCritical ? "Critical" : "Warning",
         actionLabel: "Open",
         tone: isCritical ? "critical" : "warning",
+        href: `/opportunities/${opportunity.id}`,
       }
     })
 }
 
 export function DashboardClient() {
   const today = useMemo(() => getToday(), [])
-  const { state: opportunityState } = useOpportunities()
+  const {
+    state: opportunityState,
+    createOpportunity,
+    updateOpportunity,
+    deleteOpportunity,
+    stageTenderUpload,
+  } = useOpportunities()
   const { state: complianceState } = useComplianceDocuments()
   const opportunities = opportunityState.opportunities
   const documents = complianceState.documents
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
+  const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false)
+  const [editingOpportunity, setEditingOpportunity] =
+    useState<Opportunity | null>(null)
+  const [actionMessage, setActionMessage] = useState<string | null>(null)
+  const dataSourceLabel =
+    appConfig.dataSource === "api"
+      ? "the shared database"
+      : "the local demo store"
   const metrics = useMemo(
     () => getDashboardMetrics({ opportunities, documents, today }),
     [documents, opportunities, today]
@@ -163,6 +184,33 @@ export function DashboardClient() {
     () => groupDocumentsByExpiry(documents, today),
     [documents, today]
   )
+
+  function handleCreateOpportunity(values: AddOpportunityFormValues) {
+    void createOpportunity(buildOpportunityFromForm(values, { today }))
+    setActionMessage(`Opportunity saved to ${dataSourceLabel}.`)
+  }
+
+  function handleUpdateOpportunity(values: AddOpportunityFormValues) {
+    if (!editingOpportunity) {
+      return
+    }
+
+    void updateOpportunity(
+      buildOpportunityFromForm(values, { base: editingOpportunity, today })
+    )
+    setEditingOpportunity(null)
+    setActionMessage("Opportunity updated.")
+  }
+
+  function handleArchiveOpportunity(opportunity: Opportunity) {
+    void deleteOpportunity(opportunity.id)
+    setActionMessage(`“${opportunity.title}” archived.`)
+  }
+
+  function handleTenderUploadComplete(upload: CompletedTenderUpload) {
+    void stageTenderUpload(upload)
+    setActionMessage("Tender uploaded and added to intake review.")
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -180,19 +228,32 @@ export function DashboardClient() {
           </p>
         </div>
         <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row">
-          <Button className="w-full rounded-lg bg-slate-950 hover:bg-slate-800 sm:w-auto">
+          <Button
+            className="w-full rounded-lg bg-slate-950 hover:bg-slate-800 sm:w-auto"
+            onClick={() => setIsAddDialogOpen(true)}
+          >
             <PlusIcon aria-hidden="true" />
             Add Opportunity
           </Button>
           <Button
             variant="outline"
             className="w-full rounded-lg bg-white sm:w-auto"
+            onClick={() => setIsUploadDialogOpen(true)}
           >
             <UploadIcon aria-hidden="true" />
             Upload Tender
           </Button>
         </div>
       </section>
+
+      {actionMessage ? (
+        <div
+          role="status"
+          className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm leading-6 text-emerald-900"
+        >
+          {actionMessage}
+        </div>
+      ) : null}
 
       <section
         aria-label="Bid operations metrics"
@@ -203,7 +264,11 @@ export function DashboardClient() {
         ))}
       </section>
 
-      <OpportunitiesTable opportunities={opportunities} />
+      <OpportunitiesTable
+        opportunities={opportunities}
+        onEdit={setEditingOpportunity}
+        onArchive={handleArchiveOpportunity}
+      />
 
       <section className="grid min-w-0 gap-4 xl:grid-cols-2">
         <AttentionPanel
@@ -217,6 +282,30 @@ export function DashboardClient() {
           today={today}
         />
       </section>
+
+      <AddOpportunityDialog
+        open={isAddDialogOpen || editingOpportunity !== null}
+        onOpenChange={(open) => {
+          if (open) {
+            setIsAddDialogOpen(true)
+            return
+          }
+
+          setIsAddDialogOpen(false)
+          setEditingOpportunity(null)
+        }}
+        onSave={
+          editingOpportunity
+            ? handleUpdateOpportunity
+            : handleCreateOpportunity
+        }
+        opportunity={editingOpportunity}
+      />
+      <UploadTenderDialog
+        open={isUploadDialogOpen}
+        onOpenChange={setIsUploadDialogOpen}
+        onUploadComplete={handleTenderUploadComplete}
+      />
     </div>
   )
 }

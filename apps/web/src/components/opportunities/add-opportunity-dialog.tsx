@@ -6,8 +6,10 @@ import { FileTextIcon, SaveIcon } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
+import { appConfig } from "@/lib/env"
 import type {
   CurrencyCode,
+  Opportunity,
   OpportunityOwner,
   ProcurementCategory,
   TenderSource,
@@ -94,15 +96,46 @@ const defaultValues: AddOpportunityFormValues = {
   description: "",
 }
 
+function getFormValues(
+  opportunity: Opportunity | null | undefined
+): AddOpportunityFormValues {
+  if (!opportunity) {
+    return defaultValues
+  }
+
+  return {
+    title: opportunity.title,
+    agency: opportunity.agency,
+    reference: opportunity.reference,
+    category: opportunity.category,
+    source: opportunity.source,
+    publicationDate: opportunity.publicationDate,
+    deadline: opportunity.deadline ?? opportunity.publicationDate,
+    estimatedValue: opportunity.estimatedValue.toString(),
+    currency: opportunity.currency,
+    location: opportunity.location,
+    owner: opportunity.owner,
+    description: opportunity.description,
+  }
+}
+
 export function AddOpportunityDialog({
   open,
   onOpenChange,
   onSave,
+  opportunity = null,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSave: (values: AddOpportunityFormValues) => void
+  /** When set, the dialog edits this record instead of adding a new one. */
+  opportunity?: Opportunity | null
 }) {
+  const isEditing = opportunity !== null
+  const dataSourceLabel =
+    appConfig.dataSource === "api"
+      ? "the shared database"
+      : "the browser demo store"
   const {
     register,
     reset,
@@ -114,10 +147,8 @@ export function AddOpportunityDialog({
   })
 
   useEffect(() => {
-    if (!open) {
-      reset(defaultValues)
-    }
-  }, [open, reset])
+    reset(open ? getFormValues(opportunity) : defaultValues)
+  }, [open, opportunity, reset])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -131,16 +162,21 @@ export function AddOpportunityDialog({
           })}
         >
           <DialogHeader className="pr-12">
-            <DialogTitle>Add Opportunity</DialogTitle>
+            <DialogTitle>
+              {isEditing ? "Edit Opportunity" : "Add Opportunity"}
+            </DialogTitle>
             <DialogDescription>
-              Capture the tender record, timeline, value and accountable owner.
+              {isEditing
+                ? "Update the tender record, timeline, value and accountable owner."
+                : "Capture the tender record, timeline, value and accountable owner."}
             </DialogDescription>
           </DialogHeader>
 
           <DialogBody className="space-y-5">
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">
-              Persistence note: saved opportunities are added to local mock
-              state only. Database-backed persistence will be added later.
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm leading-6 text-zinc-600">
+              {isEditing
+                ? `Changes are saved to ${dataSourceLabel} through the existing data layer.`
+                : `New opportunities are saved to ${dataSourceLabel} through the existing data layer.`}
             </div>
 
             <FormSection
@@ -382,7 +418,7 @@ export function AddOpportunityDialog({
               disabled={isSubmitting}
             >
               <SaveIcon aria-hidden="true" />
-              Save Opportunity
+              {isEditing ? "Save Changes" : "Save Opportunity"}
             </Button>
           </DialogFooter>
         </form>
