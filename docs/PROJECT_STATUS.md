@@ -244,14 +244,16 @@ rounds.
 - The notification bell lists real alerts computed from existing records:
   compliance documents that are expired or expire within 30 days, active
   opportunity deadlines within 7 days (overdue deadlines included), and
-  opportunities in the `Awaiting Approval` stage. Each alert links to the
+  opportunities in the `Awaiting Approval` stage. Document alerts classify by
+  expiry date even while a document is under review. Each alert links to the
   compliance vault, the opportunity record or the submission page. The red dot
   shows only when at least one alert exists.
 - The dashboard row menu and the opportunities row menu share one component,
-  `OpportunityRowActionsMenu`. Open record, Bid assessment, Approvals &
-  submission, Edit, Duplicate (opportunities list) and Archive are real actions.
-  Edit opens the existing add dialog in edit mode and saves through
-  `updateOpportunity`; Archive saves through `deleteOpportunity`.
+  `OpportunityRowActionsMenu`. Open record, Review intake (intake review stage
+  only), Compliance review, Bid assessment, Approvals & submission, Edit,
+  Duplicate (opportunities list) and Archive are real actions. Edit opens the
+  existing add dialog in edit mode and saves through `updateOpportunity`;
+  Archive saves through `deleteOpportunity`.
 - The dashboard `Add Opportunity` and `Upload Tender` buttons open the existing
   dialogs and save through the repository. The Deadline Attention `Open`
   buttons link to the related opportunity.
@@ -387,12 +389,12 @@ rounds.
 
 - Runner: Vitest. The web app uses jsdom and React Testing Library; the shared
   package and the alerts app use the Node environment.
-- Root command: `npm test` runs every workspace: 211 tests across 27 files.
+- Root command: `npm test` runs every workspace: 214 tests across 27 files.
 - Web commands: `npm run test --workspace=web`,
   `npm run test:watch --workspace=web`.
 - Alerts commands: `npm run test --workspace=alerts`,
   `npm run test:watch --workspace=alerts`.
-- Current result: 159 web tests, 40 alerts tests and 12 shared rules tests.
+- Current result: 162 web tests, 40 alerts tests and 12 shared rules tests.
 - Covered: localStorage parsing/hydration/validation, repository hydration,
   writes and corrupt-storage recovery, generated intake reviews for manual
   opportunities, opportunity stage transitions, document expiry status and buckets,
