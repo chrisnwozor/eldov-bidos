@@ -4,9 +4,10 @@ import { loadEnvConfig } from "@next/env"
  * Seed the PostgreSQL database with the demo workspace data.
  *
  * Usage: `npm run db:seed --workspace=web`
- * Safe to run more than once: each table is seeded only when it is empty.
- * Both tables are written in one transaction, so a failure leaves no partial
- * seed behind.
+ * Safe to run more than once: each group of tables is seeded only when it is
+ * empty. Opportunities and compliance documents share one transaction.
+ * Suppliers, their links and contracts are written with their own repository
+ * transactions, because each contract insert is already atomic.
  */
 
 async function main() {
@@ -18,12 +19,19 @@ async function main() {
     { databaseSchema },
     {
       countComplianceDocuments,
+      countContracts,
       countOpportunityRecords,
+      countSuppliers,
+      createContractRecord,
       createOpportunityRecord,
+      createSupplierRecord,
+      linkSupplierToOpportunity,
+      listOpportunityRecords,
       upsertComplianceDocument,
     },
     { createDefaultDemoOpportunityState },
     { createDefaultDemoComplianceState },
+    { createDefaultDemoProcurementState },
     { opportunityRecordSchema },
   ] = await Promise.all([
     import("@/lib/db/client"),
@@ -32,6 +40,7 @@ async function main() {
     import("@/lib/db/repository"),
     import("@/lib/demo-opportunity-store"),
     import("@/lib/demo-compliance-store"),
+    import("@/lib/demo-procurement-store"),
     import("@/lib/api/schemas"),
   ])
 
@@ -40,10 +49,16 @@ async function main() {
   let skippedOpportunityCount = 0
   let seededDocumentCount = 0
   let skippedDocumentCount = 0
+  let seededSupplierCount = 0
+  let skippedSupplierCount = 0
+  let seededContractCount = 0
+  let skippedContractCount = 0
 
   try {
     const client = await pool.connect()
     const db = drizzle(client, { schema: databaseSchema })
+    let shouldSeedProcurement = false
+    let activeOpportunityIds: string[] = []
 
     try {
       await client.query("begin")
@@ -101,12 +116,82 @@ async function main() {
         skippedDocumentCount = complianceCount
       }
 
+      const supplierCount = await countSuppliers(db)
+
+      shouldSeedProcurement = supplierCount === 0
+      activeOpportunityIds = (await listOpportunityRecords(db)).map(
+        (record) => record.opportunity.id
+      )
+
+      if (!shouldSeedProcurement) {
+        skippedSupplierCount = supplierCount
+        skippedContractCount = await countContracts(db)
+      }
+
       await client.query("commit")
     } catch (error) {
       await client.query("rollback").catch(() => undefined)
       throw error
     } finally {
       client.release()
+    }
+
+    if (shouldSeedProcurement) {
+      const procurementClient = await pool.connect()
+      const procurementDb = drizzle(procurementClient, {
+        schema: databaseSchema,
+      })
+      const defaults = createDefaultDemoProcurementState()
+      const existingOpportunityIds = new Set(activeOpportunityIds)
+
+      try {
+        for (const supplier of defaults.suppliers) {
+          const { id, opportunityIds, ...input } = supplier
+          const created = await createSupplierRecord(
+            procurementDb,
+            id,
+            input
+          )
+
+          if (!created) {
+            throw new Error("Supplier insert did not return a row.")
+          }
+
+          for (const opportunityId of opportunityIds) {
+            if (existingOpportunityIds.has(opportunityId)) {
+              await linkSupplierToOpportunity(
+                procurementDb,
+                opportunityId,
+                id
+              )
+            }
+          }
+
+          seededSupplierCount += 1
+        }
+
+        for (const record of defaults.contracts) {
+          const opportunityId = record.contract.opportunityId
+          const created = await createContractRecord(procurementDb, {
+            ...record,
+            contract: {
+              ...record.contract,
+              opportunityId:
+                opportunityId && existingOpportunityIds.has(opportunityId)
+                  ? opportunityId
+                  : null,
+            },
+          })
+
+          if (!created) {
+            throw new Error("Contract insert did not return a row.")
+          }
+
+          seededContractCount += 1
+        }
+      } finally {
+        procurementClient.release()
+      }
     }
 
     if (seededOpportunityCount > 0) {
@@ -122,6 +207,16 @@ async function main() {
     } else {
       console.info(
         `Skipped compliance documents: ${skippedDocumentCount} rows already exist.`
+      )
+    }
+
+    if (seededSupplierCount > 0) {
+      console.info(
+        `Seeded ${seededSupplierCount} suppliers and ${seededContractCount} contracts.`
+      )
+    } else {
+      console.info(
+        `Skipped suppliers and contracts: ${skippedSupplierCount} supplier rows already exist (${skippedContractCount} contracts).`
       )
     }
   } finally {
