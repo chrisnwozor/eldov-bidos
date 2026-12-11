@@ -1,3 +1,5 @@
+import { getCalendarDayDifference } from "compliance-rules"
+
 import type {
   BidTaskDepartment,
   BidTaskPriority,
@@ -46,8 +48,6 @@ export type WorkspaceTaskSummary = {
   dueSoon: number
 }
 
-const millisecondsPerDay = 24 * 60 * 60 * 1000
-
 function parseDateValue(value: string) {
   return new Date(`${value}T00:00:00`)
 }
@@ -73,15 +73,7 @@ export function hasActiveWorkspaceTaskFilters(filters: WorkspaceTaskFilters) {
 }
 
 export function getDaysUntilDue(dueDate: string, today: Date) {
-  const due = parseDateValue(dueDate)
-
-  if (Number.isNaN(due.getTime())) {
-    return null
-  }
-
-  return Math.ceil(
-    (due.getTime() - getStartOfDay(today).getTime()) / millisecondsPerDay
-  )
+  return getCalendarDayDifference(dueDate, today)
 }
 
 export function isTaskOverdue(

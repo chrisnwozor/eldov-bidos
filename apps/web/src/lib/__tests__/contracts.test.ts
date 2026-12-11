@@ -135,6 +135,21 @@ describe("contract ending rules", () => {
     ).toBe(-5)
   })
 
+  it("counts calendar days across daylight saving changes", () => {
+    expect(
+      getContractEndDays(
+        createContract({ endDate: "2027-04-30" }),
+        new Date(2027, 0, 31)
+      )
+    ).toBe(89)
+    expect(
+      getContractEndDays(
+        createContract({ endDate: "2026-11-30" }),
+        new Date(2026, 9, 25)
+      )
+    ).toBe(36)
+  })
+
   it("only flags active contracts inside the window", () => {
     expect(
       isContractEndingWithin(

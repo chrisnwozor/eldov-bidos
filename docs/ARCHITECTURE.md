@@ -197,7 +197,12 @@ read at runtime.
 
 The header bell computes alerts on the client from current records. The rules
 live in `apps/web/src/lib/workspace-notifications.ts` and use the shared
-date-only helpers in `apps/web/src/lib/date-only.ts`:
+date-only helpers in `apps/web/src/lib/date-only.ts`.
+
+Every day count comes from `getCalendarDayDifference` in
+`packages/compliance-rules`. It compares calendar dates at UTC midnight, so a
+daylight saving change cannot add or remove a day. `npm run test:tz` runs the
+suite under `America/Toronto`, `Africa/Lagos` and `UTC`:
 
 - Compliance documents that are expired or expire within 30 days.
 - Active opportunity deadlines within 7 days, overdue deadlines included, and

@@ -1,3 +1,5 @@
+import { getCalendarDayDifference } from "compliance-rules"
+
 import type {
   CurrencyCode,
   DeadlineStatus,
@@ -53,12 +55,7 @@ export function getToday() {
 }
 
 export function getDaysUntil(date: string, today = getToday()) {
-  const deadline = parseDate(date)
-  const millisecondsPerDay = 1000 * 60 * 60 * 24
-
-  return Math.ceil(
-    (deadline.getTime() - today.getTime()) / millisecondsPerDay
-  )
+  return getCalendarDayDifference(date, today) ?? Number.NaN
 }
 
 export function getDeadlineStatus(

@@ -1,11 +1,12 @@
 /**
  * Date-only helpers shared by the pure rules modules.
  *
- * Dates in the domain are `YYYY-MM-DD` strings. Nothing here uses time zones:
- * a day count is the difference between two local midnights.
+ * Dates in the domain are `YYYY-MM-DD` strings. Day counts use the shared
+ * calendar-day helper in `compliance-rules`, so a daylight saving change cannot
+ * add or remove a day.
  */
 
-const millisecondsPerDay = 24 * 60 * 60 * 1000
+import { getCalendarDayDifference } from "compliance-rules"
 
 export function getStartOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
@@ -16,15 +17,7 @@ export function getStartOfDay(date: Date): Date {
  * Returns null when the value is not a valid date.
  */
 export function getDaysUntil(date: string, today: Date): number | null {
-  const target = new Date(`${date}T00:00:00`)
-
-  if (Number.isNaN(target.getTime())) {
-    return null
-  }
-
-  return Math.ceil(
-    (target.getTime() - getStartOfDay(today).getTime()) / millisecondsPerDay
-  )
+  return getCalendarDayDifference(date, today)
 }
 
 export function formatDateInputValue(date: Date): string {

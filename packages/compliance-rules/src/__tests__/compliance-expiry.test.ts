@@ -33,6 +33,12 @@ describe("compliance expiry status", () => {
     expect(getDaysUntilExpiry("2026-07-31", today)).toBe(-1)
   })
 
+  it("counts calendar days across daylight saving changes", () => {
+    expect(getDaysUntilExpiry("2026-03-31", new Date(2026, 2, 1))).toBe(30)
+    expect(getDaysUntilExpiry("2026-11-30", new Date(2026, 9, 25))).toBe(36)
+    expect(getDaysUntilExpiry("2026-03-01", new Date(2026, 2, 31))).toBe(-30)
+  })
+
   it("returns Valid when the document has no expiry date", () => {
     expect(
       getComplianceDocumentStatus(createDocument({ expiryDate: null }), today)

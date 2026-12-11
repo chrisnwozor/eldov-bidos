@@ -14,6 +14,8 @@ import {
   WalletIcon,
 } from "lucide-react"
 
+import { getCalendarDayDifference } from "compliance-rules"
+
 import type {
   Contract,
   ContractMilestone,
@@ -74,21 +76,7 @@ function formatDate(value: string) {
 }
 
 function getDaysUntilDate(value: string, today: Date) {
-  const target = new Date(`${value}T00:00:00`)
-
-  if (Number.isNaN(target.getTime())) {
-    return null
-  }
-
-  const startOfToday = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate()
-  )
-
-  return Math.ceil(
-    (target.getTime() - startOfToday.getTime()) / (24 * 60 * 60 * 1000)
-  )
+  return getCalendarDayDifference(value, today)
 }
 
 function getMilestoneHelper(milestone: ContractMilestone, today: Date) {
