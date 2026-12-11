@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 
 import { auth } from "@/auth"
+import { getAdminEmails, isAdminEmail } from "@/lib/auth/admin"
 import { getAllowedEmails, isEmailAllowed } from "@/lib/auth/allow-list"
 import { decideRequest } from "@/lib/auth/request-policy"
 
@@ -10,16 +11,19 @@ import { decideRequest } from "@/lib/auth/request-policy"
  * The session is checked here for every page and API request. `auth` keeps the
  * JWT session alive. The email allow-list is checked again so a session created
  * before an address was removed from ALLOWED_EMAILS loses access immediately.
+ *
+ * Administrator-only paths also check ADMIN_EMAILS. A signed-in non-admin gets
+ * a redirect for pages and 403 JSON for API routes.
  */
 export default auth((request) => {
   const hasSession = Boolean(request.auth?.user)
-  const isAuthenticated = isEmailAllowed(
-    request.auth?.user?.email ?? null,
-    getAllowedEmails()
-  )
+  const email = request.auth?.user?.email ?? null
+  const isAuthenticated = isEmailAllowed(email, getAllowedEmails())
+  const isAdmin = isAuthenticated && isAdminEmail(email, getAdminEmails())
   const access = decideRequest({
     pathname: request.nextUrl.pathname,
     isAuthenticated,
+    isAdmin,
   })
 
   if (access === "allow") {
@@ -36,6 +40,27 @@ export default auth((request) => {
         },
       }
     )
+  }
+
+  if (access === "forbidden-api") {
+    return NextResponse.json(
+      { error: "Administrator access required." },
+      {
+        status: 403,
+        headers: {
+          "cache-control": "no-store",
+        },
+      }
+    )
+  }
+
+  if (access === "redirect-to-access-denied") {
+    const deniedUrl = request.nextUrl.clone()
+
+    deniedUrl.pathname = "/access-denied"
+    deniedUrl.search = ""
+
+    return NextResponse.redirect(deniedUrl)
   }
 
   // A session can exist after its address was removed from ALLOWED_EMAILS.

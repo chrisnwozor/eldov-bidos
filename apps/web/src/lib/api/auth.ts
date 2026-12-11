@@ -1,6 +1,7 @@
 import { auth } from "@/auth"
 import { errorResponse } from "@/lib/api/responses"
-import { getAllowedEmails, isEmailAllowed } from "@/lib/auth/allow-list"
+import type { ApiActor } from "@/lib/auth/actor"
+import { getAllowedEmails, isEmailAllowed, normalizeEmail } from "@/lib/auth/allow-list"
 
 /**
  * Defense in depth for API route handlers.
@@ -23,4 +24,22 @@ export async function requireApiSession(): Promise<Response | null> {
   }
 
   return null
+}
+
+/**
+ * Resolve the signed-in actor for a write route.
+ *
+ * Returns the normalized email in a session object, or a ready-to-return 401.
+ * The email is only used for the audit trail; it is never sent to the browser
+ * or written to logs.
+ */
+export async function requireApiActor(): Promise<ApiActor | Response> {
+  const session = await auth()
+  const email = normalizeEmail(session?.user?.email)
+
+  if (!email || !isEmailAllowed(email, getAllowedEmails())) {
+    return errorResponse(401, "Authentication required.")
+  }
+
+  return { email }
 }

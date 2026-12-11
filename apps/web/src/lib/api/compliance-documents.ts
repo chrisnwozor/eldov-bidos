@@ -13,6 +13,10 @@ import {
   readJson,
   validationErrorResponse,
 } from "@/lib/api/responses"
+import type { ApiActor } from "@/lib/auth/actor"
+import { SYSTEM_ACTOR } from "@/lib/auth/actor"
+import { pickEntityLabel } from "@/lib/audit-log"
+import { recordAuditEvent } from "@/lib/db/audit"
 import {
   clearComplianceDocument,
   getComplianceDocument,
@@ -40,7 +44,8 @@ export async function listComplianceDocumentsResponse(
 
 export async function createComplianceDocumentResponse(
   db: Database,
-  request: Request
+  request: Request,
+  actor: ApiActor = SYSTEM_ACTOR
 ): Promise<Response> {
   const parsedJson = await readJson(request)
 
@@ -58,6 +63,20 @@ export async function createComplianceDocumentResponse(
     const result = await upsertComplianceDocument(db, parsed.data)
 
     const document = complianceDocumentRecordSchema.parse(result.document)
+
+    await recordAuditEvent(db, {
+      actorEmail: actor.email,
+      action: result.created ? "create" : "update",
+      entityType: "compliance_document",
+      entityId: document.id,
+      entityLabel: pickEntityLabel(
+        document.documentName,
+        document.documentType
+      ),
+      summary: result.created
+        ? `Created compliance document ${document.documentType}.`
+        : `Updated compliance document ${document.documentType}.`,
+    })
 
     return jsonResponse({ document }, result.created ? 201 : 200)
   } catch {
@@ -93,7 +112,8 @@ export async function getComplianceDocumentResponse(
 export async function updateComplianceDocumentResponse(
   db: Database,
   id: string,
-  request: Request
+  request: Request,
+  actor: ApiActor = SYSTEM_ACTOR
 ): Promise<Response> {
   const parsedId = resourceIdSchema.safeParse(id)
 
@@ -129,6 +149,18 @@ export async function updateComplianceDocumentResponse(
       return notFoundResponse("Compliance document not found.")
     }
 
+    await recordAuditEvent(db, {
+      actorEmail: actor.email,
+      action: "update",
+      entityType: "compliance_document",
+      entityId: document.id,
+      entityLabel: pickEntityLabel(
+        document.documentName,
+        document.documentType
+      ),
+      summary: `Updated compliance document ${document.documentType}.`,
+    })
+
     return jsonResponse({
       document: complianceDocumentRecordSchema.parse(document),
     })
@@ -139,7 +171,8 @@ export async function updateComplianceDocumentResponse(
 
 export async function deleteComplianceDocumentResponse(
   db: Database,
-  id: string
+  id: string,
+  actor: ApiActor = SYSTEM_ACTOR
 ): Promise<Response> {
   const parsedId = resourceIdSchema.safeParse(id)
 
@@ -148,11 +181,24 @@ export async function deleteComplianceDocumentResponse(
   }
 
   try {
+    const existing = await getComplianceDocument(db, id)
     const cleared = await clearComplianceDocument(db, id)
 
     if (!cleared) {
       return notFoundResponse("Compliance document not found.")
     }
+
+    await recordAuditEvent(db, {
+      actorEmail: actor.email,
+      action: "delete",
+      entityType: "compliance_document",
+      entityId: id,
+      entityLabel: pickEntityLabel(
+        existing?.documentName,
+        existing?.documentType
+      ),
+      summary: `Deleted compliance document ${existing?.documentType ?? id}.`,
+    })
 
     return noContentResponse()
   } catch {

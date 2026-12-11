@@ -1,5 +1,5 @@
 import { getDatabase } from "@/lib/db/client"
-import { requireApiSession } from "@/lib/api/auth"
+import { requireApiActor, requireApiSession } from "@/lib/api/auth"
 import {
   createOpportunityResponse,
   listOpportunitiesResponse,
@@ -48,14 +48,14 @@ export async function GET(request?: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const unauthorized = await requireApiSession()
+  const actor = await requireApiActor()
 
-  if (unauthorized) {
-    return unauthorized
+  if (actor instanceof Response) {
+    return actor
   }
 
   try {
-    return await createOpportunityResponse(getDatabase(), request)
+    return await createOpportunityResponse(getDatabase(), request, actor)
   } catch {
     return internalErrorResponse()
   }

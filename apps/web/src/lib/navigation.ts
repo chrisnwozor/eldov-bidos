@@ -15,6 +15,8 @@ export type NavigationItem = {
   href: string
   icon: LucideIcon
   description: string
+  /** True when only administrators may see or open the item. */
+  adminOnly?: boolean
 }
 
 export const navigationItems = [
@@ -64,9 +66,19 @@ export const navigationItems = [
     title: "Administration",
     href: "/administration",
     icon: Settings2Icon,
-    description: "Workspace configuration",
+    description: "Audit trail, access list, exports and system status",
+    adminOnly: true,
   },
 ] as const satisfies readonly NavigationItem[]
+
+/** Sidebar destinations for the signed-in user. */
+export function getVisibleNavigationItems(
+  isAdmin: boolean
+): readonly NavigationItem[] {
+  return navigationItems.filter(
+    (item) => isAdmin || !("adminOnly" in item && item.adminOnly === true)
+  )
+}
 
 export function isNavigationItemActive(pathname: string, href: string) {
   if (href === "/") {

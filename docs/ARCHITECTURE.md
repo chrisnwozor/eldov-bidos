@@ -41,6 +41,11 @@ is an interactive prototype, not a production system.
   handlers, including the supplier, contract and archive paths.
   `apps/alerts` and `packages/compliance-rules` have their own Vitest suites;
   the alerts database query test also runs on PGlite.
+- Administrator area: a server-only `ADMIN_EMAILS` allow-list gates
+  `/administration` and `/api/admin/*`, and write routes append rows to the
+  `audit_events` table. Administrator exports stream CSV from the same tables.
+  The administrator check is not a role model and there is still no organization
+  scoping.
 - Still absent: roles, organization scoping, private storage, cloud
   infrastructure, container definitions and CI/CD pipelines. The project owner
   manages containers, CI/CD and Terraform separately.
@@ -169,8 +174,52 @@ redirect to `/sign-in`; anonymous API requests return 401 JSON. `/api/health`,
 protected route handler also calls `requireApiSession`, and the protected route
 layout calls `auth()` again, so proxy coverage is never the only control.
 
-Authorization is the email allow-list only. Roles, organization ownership and
-tenant isolation are NOT BUILT.
+Authorization is the email allow-list plus the administrator allow-list
+described below. Roles, organization ownership and tenant isolation are NOT
+BUILT.
+
+## Administrator Access And Audit Trail (Build Status: Built)
+
+Round 3 adds a second, independent email allow-list for administration. It is
+not a role model.
+
+- `ADMIN_EMAILS` is server-only, comma-separated and case-insensitive. Missing
+  or empty means nobody is an administrator (fail closed). An administrator
+  must also be on `ALLOWED_EMAILS`; the allow-list checks always run first.
+- `apps/web/src/lib/auth/admin.ts` owns the rule. `proxy.ts` adds the
+  administrator check to the request policy: a signed-in non-admin gets a
+  redirect to `/access-denied` for `/administration` and a 403 JSON response
+  for `/api/admin/*`. Every admin route handler calls
+  `requireAdminApiSession` or `requireAdminApiActor`, and the administration
+  page calls `auth()` and the admin rule again. The nav item is filtered by
+  `getVisibleNavigationItems`.
+- `audit_events` (migration `0002_audit_events.sql`) is append-only in the
+  application: `id`, `occurred_at`, `actor_email`, `action`, `entity_type`,
+  `entity_id`, `entity_label` and `summary`, with indexes on the timestamp,
+  entity type and actor email. Existing tables are unchanged.
+- Every write API handler records one event in the same request with the
+  signed-in email from `requireApiActor`. Actions: create, update, archive,
+  restore, delete, deactivate, link, unlink, status-change and export. A stage
+  or status change uses `status-change`. A contract replace also records new,
+  removed and status-changed milestones. Rows hold short labels and summaries
+  only, never request bodies, secrets, tokens or document contents. A failed
+  audit insert does not fail the business write.
+- `GET /api/admin/audit-events` filters by entity type, actor email and a
+  date range, and paginates (20 rows by default, 100 maximum).
+- `GET /api/admin/exports/[dataset]` returns CSV for opportunities (active and
+  archived), compliance documents, suppliers, contracts and contract
+  milestones. The CSV builders in `apps/web/src/lib/admin/csv.ts` use RFC 4180
+  escaping, neutralise spreadsheet formula prefixes, write dates as
+  `yyyy-mm-dd` and write contract money in major units with its currency. Each
+  download records one export event.
+- `GET /api/admin/system-status` returns the shared database health check, the
+  applied migration count from `drizzle.__drizzle_migrations`, the optional
+  `APP_VERSION` value (`unknown` when missing), and the active data source. It
+  never returns a host, user, connection string or error text.
+
+The administrator pages are available only when the app has a shared database.
+In local demo mode the Activity, Data export and System status tabs show a
+clear unavailable message.
 
 ### Build-time versus runtime
 
@@ -178,8 +227,8 @@ tenant isolation are NOT BUILT.
 production image must be built with `NEXT_PUBLIC_DATA_SOURCE=api`; setting that
 variable only when the container starts leaves the bundle on localStorage. The server-only variables (`DATABASE_URL`, `DATABASE_SSL`,
 `DATABASE_SSL_REJECT_UNAUTHORIZED`, `RUN_MIGRATIONS_ON_START`, `AUTH_SECRET`,
-`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_TRUST_HOST`, `ALLOWED_EMAILS`) are
-read at runtime.
+`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_TRUST_HOST`, `ALLOWED_EMAILS`,
+`ADMIN_EMAILS`, `APP_VERSION`) are read at runtime.
 
 ### Migrations
 

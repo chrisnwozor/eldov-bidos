@@ -6,19 +6,24 @@
  * - the sign-in and access-denied pages
  * - Next.js internals and static assets
  *
- * Unauthenticated page requests redirect to sign-in. Unauthenticated API
- * requests return 401 JSON. This module is pure so the policy can be tested
- * without a running server.
+ * `/administration` and `/api/admin/*` also require administrator access. A
+ * signed-in non-administrator gets a page redirect to `/access-denied` and a
+ * 403 JSON response from the admin API. This module is pure so the policy can
+ * be tested without a running server.
  */
 
 export type RequestAccess =
   | "allow"
   | "redirect-to-sign-in"
   | "unauthorized-api"
+  | "redirect-to-access-denied"
+  | "forbidden-api"
 
 const PUBLIC_PAGE_PATHS = new Set(["/sign-in", "/access-denied"])
 const PUBLIC_API_PATHS = new Set(["/api/health"])
 const PUBLIC_API_PREFIX = "/api/auth/"
+const ADMIN_PAGE_PREFIX = "/administration"
+const ADMIN_API_PREFIX = "/api/admin"
 const STATIC_ASSET_PATTERN =
   /\.(?:svg|png|jpe?g|gif|webp|ico|css|js|mjs|map|txt|woff2?|ttf|otf)$/i
 
@@ -50,23 +55,42 @@ export function isStaticAssetPath(pathname: string): boolean {
   )
 }
 
+/** Administrator-only pages and API routes. */
+export function isAdminOnlyPath(pathname: string): boolean {
+  const path = normalizePathname(pathname)
+
+  return (
+    path === ADMIN_PAGE_PREFIX ||
+    path.startsWith(`${ADMIN_PAGE_PREFIX}/`) ||
+    path === ADMIN_API_PREFIX ||
+    path.startsWith(`${ADMIN_API_PREFIX}/`)
+  )
+}
+
 export function decideRequest(input: {
   pathname: string
   isAuthenticated: boolean
+  isAdmin?: boolean
 }): RequestAccess {
+  const path = normalizePathname(input.pathname)
+
   if (input.isAuthenticated) {
+    if (isAdminOnlyPath(path) && input.isAdmin !== true) {
+      return path === "/api" || path.startsWith("/api/")
+        ? "forbidden-api"
+        : "redirect-to-access-denied"
+    }
+
     return "allow"
   }
 
   if (
-    isStaticAssetPath(input.pathname) ||
-    isPublicPagePath(input.pathname) ||
-    isPublicApiPath(input.pathname)
+    isStaticAssetPath(path) ||
+    isPublicPagePath(path) ||
+    isPublicApiPath(path)
   ) {
     return "allow"
   }
-
-  const path = normalizePathname(input.pathname)
 
   if (path === "/api" || path.startsWith("/api/")) {
     return "unauthorized-api"

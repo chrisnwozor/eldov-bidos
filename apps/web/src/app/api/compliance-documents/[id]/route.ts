@@ -1,5 +1,5 @@
 import { getDatabase } from "@/lib/db/client"
-import { requireApiSession } from "@/lib/api/auth"
+import { requireApiActor, requireApiSession } from "@/lib/api/auth"
 import {
   deleteComplianceDocumentResponse,
   getComplianceDocumentResponse,
@@ -37,16 +37,21 @@ export async function PUT(
   request: Request,
   context: RouteContext
 ): Promise<Response> {
-  const unauthorized = await requireApiSession()
+  const actor = await requireApiActor()
 
-  if (unauthorized) {
-    return unauthorized
+  if (actor instanceof Response) {
+    return actor
   }
 
   try {
     const { id } = await context.params
 
-    return await updateComplianceDocumentResponse(getDatabase(), id, request)
+    return await updateComplianceDocumentResponse(
+      getDatabase(),
+      id,
+      request,
+      actor
+    )
   } catch {
     return internalErrorResponse()
   }
@@ -56,16 +61,16 @@ export async function DELETE(
   _request: Request,
   context: RouteContext
 ): Promise<Response> {
-  const unauthorized = await requireApiSession()
+  const actor = await requireApiActor()
 
-  if (unauthorized) {
-    return unauthorized
+  if (actor instanceof Response) {
+    return actor
   }
 
   try {
     const { id } = await context.params
 
-    return await deleteComplianceDocumentResponse(getDatabase(), id)
+    return await deleteComplianceDocumentResponse(getDatabase(), id, actor)
   } catch {
     return internalErrorResponse()
   }

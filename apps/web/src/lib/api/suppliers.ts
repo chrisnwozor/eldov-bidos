@@ -14,6 +14,10 @@ import {
   readJson,
   validationErrorResponse,
 } from "@/lib/api/responses"
+import type { ApiActor } from "@/lib/auth/actor"
+import { SYSTEM_ACTOR } from "@/lib/auth/actor"
+import { pickEntityLabel } from "@/lib/audit-log"
+import { recordAuditEvent } from "@/lib/db/audit"
 import {
   createSupplierRecord,
   deactivateSupplierRecord,
@@ -51,7 +55,8 @@ export async function listSuppliersResponse(db: Database): Promise<Response> {
 
 export async function createSupplierResponse(
   db: Database,
-  request: Request
+  request: Request,
+  actor: ApiActor = SYSTEM_ACTOR
 ): Promise<Response> {
   const parsedJson = await readJson(request)
 
@@ -74,6 +79,15 @@ export async function createSupplierResponse(
     if (!created) {
       return errorResponse(409, "A supplier with this id already exists.")
     }
+
+    await recordAuditEvent(db, {
+      actorEmail: actor.email,
+      action: "create",
+      entityType: "supplier",
+      entityId: created.id,
+      entityLabel: pickEntityLabel(created.name),
+      summary: `Created supplier ${created.name}.`,
+    })
 
     return jsonResponse({ supplier: created }, 201)
   } catch {
@@ -107,7 +121,8 @@ export async function getSupplierResponse(
 export async function updateSupplierResponse(
   db: Database,
   id: string,
-  request: Request
+  request: Request,
+  actor: ApiActor = SYSTEM_ACTOR
 ): Promise<Response> {
   const parsedId = resourceIdSchema.safeParse(id)
 
@@ -128,11 +143,25 @@ export async function updateSupplierResponse(
   }
 
   try {
+    const existing = await getSupplier(db, id)
     const updated = await updateSupplierRecord(db, id, parsed.data)
 
     if (!updated) {
       return notFoundResponse("Supplier not found.")
     }
+
+    const statusChanged = existing?.status !== updated.status
+
+    await recordAuditEvent(db, {
+      actorEmail: actor.email,
+      action: statusChanged ? "status-change" : "update",
+      entityType: "supplier",
+      entityId: updated.id,
+      entityLabel: pickEntityLabel(updated.name),
+      summary: statusChanged
+        ? `Supplier status changed from ${existing?.status ?? "unknown"} to ${updated.status}.`
+        : `Updated supplier ${updated.name}.`,
+    })
 
     return jsonResponse({ supplier: updated })
   } catch {
@@ -143,7 +172,8 @@ export async function updateSupplierResponse(
 /** Deactivate, never delete. The row and its links stay in the database. */
 export async function deactivateSupplierResponse(
   db: Database,
-  id: string
+  id: string,
+  actor: ApiActor = SYSTEM_ACTOR
 ): Promise<Response> {
   const parsedId = resourceIdSchema.safeParse(id)
 
@@ -160,6 +190,15 @@ export async function deactivateSupplierResponse(
 
     if (existing.status === "active") {
       await deactivateSupplierRecord(db, id)
+
+      await recordAuditEvent(db, {
+        actorEmail: actor.email,
+        action: "deactivate",
+        entityType: "supplier",
+        entityId: id,
+        entityLabel: pickEntityLabel(existing.name),
+        summary: `Deactivated supplier ${existing.name}.`,
+      })
     }
 
     return noContentResponse()
@@ -201,7 +240,8 @@ export async function listOpportunitySuppliersResponse(
 export async function linkOpportunitySupplierResponse(
   db: Database,
   opportunityId: string,
-  request: Request
+  request: Request,
+  actor: ApiActor = SYSTEM_ACTOR
 ): Promise<Response> {
   const parsedId = resourceIdSchema.safeParse(opportunityId)
 
@@ -234,6 +274,15 @@ export async function linkOpportunitySupplierResponse(
 
     const supplier = await getSupplier(db, parsed.data.supplierId)
 
+    await recordAuditEvent(db, {
+      actorEmail: actor.email,
+      action: "link",
+      entityType: "supplier",
+      entityId: parsed.data.supplierId,
+      entityLabel: pickEntityLabel(supplier?.name, parsed.data.supplierId),
+      summary: `Linked supplier ${supplier?.name ?? parsed.data.supplierId} to opportunity ${opportunityId}.`,
+    })
+
     return jsonResponse({ supplier }, 201)
   } catch {
     return internalErrorResponse()
@@ -243,7 +292,8 @@ export async function linkOpportunitySupplierResponse(
 export async function unlinkOpportunitySupplierResponse(
   db: Database,
   opportunityId: string,
-  supplierId: string
+  supplierId: string,
+  actor: ApiActor = SYSTEM_ACTOR
 ): Promise<Response> {
   const parsedOpportunityId = resourceIdSchema.safeParse(opportunityId)
   const parsedSupplierId = resourceIdSchema.safeParse(supplierId)
@@ -257,6 +307,7 @@ export async function unlinkOpportunitySupplierResponse(
   }
 
   try {
+    const supplier = await getSupplier(db, supplierId)
     const removed = await unlinkSupplierFromOpportunity(
       db,
       opportunityId,
@@ -266,6 +317,15 @@ export async function unlinkOpportunitySupplierResponse(
     if (!removed) {
       return notFoundResponse("Supplier link not found.")
     }
+
+    await recordAuditEvent(db, {
+      actorEmail: actor.email,
+      action: "unlink",
+      entityType: "supplier",
+      entityId: supplierId,
+      entityLabel: pickEntityLabel(supplier?.name, supplierId),
+      summary: `Unlinked supplier ${supplier?.name ?? supplierId} from opportunity ${opportunityId}.`,
+    })
 
     return noContentResponse()
   } catch {

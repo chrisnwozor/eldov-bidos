@@ -1,5 +1,5 @@
 import { getDatabase } from "@/lib/db/client"
-import { requireApiSession } from "@/lib/api/auth"
+import { requireApiActor } from "@/lib/api/auth"
 import { restoreOpportunityResponse } from "@/lib/api/opportunities"
 import { internalErrorResponse } from "@/lib/api/responses"
 
@@ -14,16 +14,16 @@ export async function POST(
   _request: Request,
   context: RouteContext
 ): Promise<Response> {
-  const unauthorized = await requireApiSession()
+  const actor = await requireApiActor()
 
-  if (unauthorized) {
-    return unauthorized
+  if (actor instanceof Response) {
+    return actor
   }
 
   try {
     const { id } = await context.params
 
-    return await restoreOpportunityResponse(getDatabase(), id)
+    return await restoreOpportunityResponse(getDatabase(), id, actor)
   } catch {
     return internalErrorResponse()
   }

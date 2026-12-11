@@ -16,6 +16,10 @@ import {
   validationErrorResponse,
 } from "@/lib/api/responses"
 import { getOpportunityUpdateViolation } from "@/lib/opportunity-update-guard"
+import type { ApiActor } from "@/lib/auth/actor"
+import { SYSTEM_ACTOR } from "@/lib/auth/actor"
+import { pickEntityLabel } from "@/lib/audit-log"
+import { recordAuditEvent } from "@/lib/db/audit"
 import {
   archiveOpportunityRecord,
   createOpportunityRecord,
@@ -45,7 +49,8 @@ export async function listOpportunitiesResponse(
 
 export async function createOpportunityResponse(
   db: Database,
-  request: Request
+  request: Request,
+  actor: ApiActor = SYSTEM_ACTOR
 ): Promise<Response> {
   const parsedJson = await readJson(request)
 
@@ -79,6 +84,18 @@ export async function createOpportunityResponse(
       return errorResponse(409, "An opportunity with this id already exists.")
     }
 
+    await recordAuditEvent(db, {
+      actorEmail: actor.email,
+      action: "create",
+      entityType: "opportunity",
+      entityId: created.opportunity.id,
+      entityLabel: pickEntityLabel(
+        created.opportunity.title,
+        created.opportunity.reference
+      ),
+      summary: `Created opportunity ${created.opportunity.reference}.`,
+    })
+
     return jsonResponse({ opportunity: created }, 201)
   } catch {
     return internalErrorResponse()
@@ -111,7 +128,8 @@ export async function getOpportunityResponse(
 export async function updateOpportunityResponse(
   db: Database,
   id: string,
-  request: Request
+  request: Request,
+  actor: ApiActor = SYSTEM_ACTOR
 ): Promise<Response> {
   const parsedId = resourceIdSchema.safeParse(id)
 
@@ -168,6 +186,22 @@ export async function updateOpportunityResponse(
       return notFoundResponse("Opportunity not found.")
     }
 
+    const stageChanged = current.opportunity.stage !== updated.opportunity.stage
+
+    await recordAuditEvent(db, {
+      actorEmail: actor.email,
+      action: stageChanged ? "status-change" : "update",
+      entityType: "opportunity",
+      entityId: updated.opportunity.id,
+      entityLabel: pickEntityLabel(
+        updated.opportunity.title,
+        updated.opportunity.reference
+      ),
+      summary: stageChanged
+        ? `Stage changed from ${current.opportunity.stage} to ${updated.opportunity.stage}.`
+        : `Updated opportunity ${updated.opportunity.reference}.`,
+    })
+
     return jsonResponse({ opportunity: updated })
   } catch {
     return internalErrorResponse()
@@ -176,7 +210,8 @@ export async function updateOpportunityResponse(
 
 export async function deleteOpportunityResponse(
   db: Database,
-  id: string
+  id: string,
+  actor: ApiActor = SYSTEM_ACTOR
 ): Promise<Response> {
   const parsedId = resourceIdSchema.safeParse(id)
 
@@ -185,11 +220,26 @@ export async function deleteOpportunityResponse(
   }
 
   try {
+    const existing = await getOpportunityRecord(db, id)
     const archived = await archiveOpportunityRecord(db, id)
 
     if (!archived) {
       return notFoundResponse("Opportunity not found.")
     }
+
+    await recordAuditEvent(db, {
+      actorEmail: actor.email,
+      action: "archive",
+      entityType: "opportunity",
+      entityId: id,
+      entityLabel: pickEntityLabel(
+        existing?.opportunity.title,
+        existing?.opportunity.reference
+      ),
+      summary: existing
+        ? `Archived opportunity ${existing.opportunity.reference}.`
+        : "Archived opportunity.",
+    })
 
     return noContentResponse()
   } catch {
@@ -199,7 +249,8 @@ export async function deleteOpportunityResponse(
 
 export async function restoreOpportunityResponse(
   db: Database,
-  id: string
+  id: string,
+  actor: ApiActor = SYSTEM_ACTOR
 ): Promise<Response> {
   const parsedId = resourceIdSchema.safeParse(id)
 
@@ -213,6 +264,18 @@ export async function restoreOpportunityResponse(
     if (!restored) {
       return notFoundResponse("Archived opportunity not found.")
     }
+
+    await recordAuditEvent(db, {
+      actorEmail: actor.email,
+      action: "restore",
+      entityType: "opportunity",
+      entityId: restored.opportunity.id,
+      entityLabel: pickEntityLabel(
+        restored.opportunity.title,
+        restored.opportunity.reference
+      ),
+      summary: `Restored opportunity ${restored.opportunity.reference}.`,
+    })
 
     return jsonResponse({ opportunity: restored })
   } catch {

@@ -18,7 +18,7 @@ NOT BUILT. The default data source remains the browser demo store.
 
 ## Current Branch And Repository Structure
 
-Current branch: `feat/round2-suppliers-contracts`
+Current branch: `feat/round3-administration`
 
 - `apps/web/` - the Next.js application.
 - `apps/alerts/` - the Azure Functions app that sends the daily compliance
@@ -47,8 +47,14 @@ Current branch: `feat/round2-suppliers-contracts`
 - `apps/web/src/lib/db/` - Drizzle schema, PostgreSQL client, startup migrations
   and database repository functions.
 - `apps/web/src/lib/api/` - Zod API contracts and request handlers.
+- `apps/web/src/lib/admin/` - administrator export datasets, CSV builders and
+  system status. `apps/web/src/lib/audit-log.ts` holds the audit action and
+  entity vocabulary plus the activity query contract.
+- `apps/web/src/components/administration/` - the administrator tabs: Activity,
+  Users, Data export and System status.
 - `apps/web/src/app/api/` - App Router route handlers for opportunities,
-  compliance documents, suppliers, contracts and health.
+  compliance documents, suppliers, contracts, health and the administrator
+  routes under `api/admin/`.
 - `apps/web/drizzle/` - committed SQL migrations and the drizzle-kit journal.
 - `apps/web/scripts/seed.ts` - demo data seed for empty tables.
 - `apps/web/src/instrumentation.ts` - Node.js startup migration hook.
@@ -327,6 +333,53 @@ definition, GitHub Actions workflow, Terraform or cloud code was added.
 - Responsive layout: supplier and contract lists use tables from `md` and
   stacked cards at phone width. Dialogs use one-column forms on small screens.
 
+## Round 3 Outcome: Administration Area
+
+Round 3 replaces the Administration placeholder with a real administrator
+area. After this round no placeholder page, "Shell route" badge or dead button
+remains in the app. No Dockerfile, container definition, GitHub Actions
+workflow, Terraform or cloud code was added.
+
+- Administrator access: the new server-only `ADMIN_EMAILS` value is a
+  comma-separated, case-insensitive list. Only those signed-in users see the
+  Administration nav item, can open `/administration` and can call
+  `/api/admin/*`. A missing or empty list means nobody is an administrator
+  (fail closed) and the rest of the app keeps working. An administrator must
+  also be on `ALLOWED_EMAILS`.
+- Enforcement layers: `proxy.ts` (redirect to `/access-denied` for pages and a
+  403 JSON response for admin APIs), every admin route handler through
+  `requireAdminApiSession`/`requireAdminApiActor`, and the server page itself.
+- Migration `0002_audit_events.sql` adds the `audit_events` table: `id`,
+  `occurred_at`, `actor_email`, `action`, `entity_type`, `entity_id`,
+  `entity_label` and `summary`, with indexes on the timestamp, entity type and
+  actor. Existing tables are unchanged.
+- Audit recording: every existing write API records one event in the same
+  request with the signed-in user's email. Actions are create, update, archive,
+  restore, delete, deactivate, link, unlink and status-change, plus export for
+  administrator downloads. Milestone creates, removals and status changes from
+  a contract replace are recorded too. Rows hold short labels and summaries
+  only: no request bodies, secrets or document contents.
+- Activity tab: newest first, filters for entity type, actor email and a date
+  range, with 20 rows per page and Previous/Next controls.
+- Users tab: read-only list of `ALLOWED_EMAILS` with an `admin` badge for
+  `ADMIN_EMAILS`, and a note that access is managed in infrastructure
+  (Terraform), not in the app.
+- Data export tab: CSV downloads for opportunities (active and archived),
+  compliance documents, suppliers, contracts and contract milestones. Fields
+  follow RFC 4180 escaping, spreadsheet formulas are neutralised, dates use
+  `yyyy-mm-dd`, and contract money uses major units with its currency (for
+  example `150000.00 NGN`). Each download writes one `export` audit event.
+- System status tab: the same database health check as `/api/health`, the
+  applied migration count from the Drizzle journal, the optional `APP_VERSION`
+  value (`unknown` when missing), and the active data source. No host, user,
+  connection string or error text is returned.
+- Removed: `src/components/layout/section-placeholder.tsx` and its last use.
+- Admin APIs: `GET /api/admin/audit-events`, `GET /api/admin/system-status` and
+  `GET /api/admin/exports/[dataset]`. All are administrator-only.
+- The administrator area is responsive: the tab bar scrolls horizontally, the
+  activity log uses cards below `md` and a table from `md`, and the user list
+  uses stacked rows below `md`.
+
 ## Completed Prototype Modules
 
 - Professional application shell and dashboard:
@@ -387,9 +440,9 @@ definition, GitHub Actions workflow, Terraform or cloud code was added.
   notification service.
 - Compliance review, assessment and submission pages are client-only workflows
   without server authorization or durable persistence.
-- The Administration route still renders `SectionPlaceholder` only. It is
-  reserved for round 3. Suppliers and Contracts are now built (see the Round 2
-  outcome).
+- The Administration area reads the shared PostgreSQL database. In local demo
+  mode without a reachable database, the Activity, Data export and System
+  status tabs show a clear message and no data.
 - The `NEXT_PUBLIC_DATA_SOURCE=api` option is implemented. It needs a reachable
   PostgreSQL database and the API routes. If the API is unavailable, screens show
   empty states or a generic compliance load error instead of falling back to local
@@ -439,12 +492,12 @@ definition, GitHub Actions workflow, Terraform or cloud code was added.
 
 - Runner: Vitest. The web app uses jsdom and React Testing Library; the shared
   package and the alerts app use the Node environment.
-- Root command: `npm test` runs every workspace: 268 tests across 31 files.
+- Root command: `npm test` runs every workspace: 317 tests across 36 files.
 - Web commands: `npm run test --workspace=web`,
   `npm run test:watch --workspace=web`.
 - Alerts commands: `npm run test --workspace=alerts`,
   `npm run test:watch --workspace=alerts`.
-- Current result: 216 web tests, 40 alerts tests and 12 shared rules tests.
+- Current result: 264 web tests, 40 alerts tests and 13 shared rules tests.
 - Covered: localStorage parsing/hydration/validation, repository hydration,
   writes and corrupt-storage recovery, generated intake reviews for manual
   opportunities, opportunity stage transitions, document expiry status and buckets,
@@ -467,6 +520,19 @@ definition, GitHub Actions workflow, Terraform or cloud code was added.
   avatar source, falls back to the email and initials, links Profile to
   `/profile`, links Support to the configured mail address, hides Support when
   no address is set, omits Workspace Settings, and calls sign-out.
+- Round 3 coverage: administrator allow-list parsing and matching (admin,
+  non-admin, empty list, case differences and fail closed); admin API 401, 403
+  and empty-list 403 responses; 404 for an unknown export dataset; 400 for an
+  invalid activity query; proxy policy for `/administration` and `/api/admin/*`
+  (page redirect, API 403, anonymous sign-in); one audit event recorded from
+  every write route, with actor normalization and action coverage (create,
+  update, status-change, archive, restore, delete, deactivate, link, unlink,
+  milestone changes and export); activity filters for entity type, actor and
+  date range, and pagination; CSV escaping (comma, quote, newline, tab and
+  formula prefix), `yyyy-mm-dd` dates, major-unit money and the five dataset
+  exports; the `audit_events` table, its columns and indexes; system status
+  health, migration count, version fallback and data source; and the
+  administration tab UI with the Users list, admin badges and Terraform note.
 - Round 2 coverage: integer minor-unit money parsing and formatting, contract
   totals, the 60 day ending filter and contract filters; supplier search and
   filters, active counts and rating averages; supplier create/read/update/
@@ -487,13 +553,15 @@ definition, GitHub Actions workflow, Terraform or cloud code was added.
 
 ## Known Technical Debt
 
-- **Authorization is an email allow-list only.** Authentication works, but there
-  are no roles, tenant isolation or organization scoping. Every approved user can
-  read and write all data.
+- **Authorization is an email allow-list plus a separate administrator
+  allow-list.** Authentication works, but there are no roles, tenant isolation or
+  organization scoping. Every approved user can read and write all business data;
+  administrators can also read the audit trail, the user list and exports.
 - API writes replace a whole opportunity record. PUT now enforces stage
   transitions and the submission approval and checklist gates with the shared
   pure rules. Intake review, compliance matching and assessment scoring still
-  rely on the client, and no audit event is written.
+  rely on the client. Audit events are now written, but they are best effort:
+  a failed audit insert does not fail the business write.
 - JSONB workflow documents cannot enforce their internal shape in the database; Zod
   validates them at the API boundary.
 - There is no optimistic concurrency control. Two users who edit one opportunity
@@ -501,8 +569,9 @@ definition, GitHub Actions workflow, Terraform or cloud code was added.
 - Contract values and milestone amounts are integer minor units. Opportunity
   estimated values still use the older `double precision` column and formatted
   `value` label, so opportunity money has not moved to integer minor units yet.
-- Opportunity workflow transitions are now validated on the server, but they
-  are not yet written to an audit log.
+- Audit events are append-only in the application, but the database has no
+  trigger or role that prevents a manual edit. There is no retention policy and
+  no export of the audit trail itself.
 - Compliance matching is deterministic keyword/category matching, not
   document-aware extraction.
 - File upload controls do not provide private storage, virus scanning, OCR or
@@ -523,11 +592,10 @@ All items below are planned, not built. The target platform is Microsoft Azure.
 - Role-based authorization and organization scoping (Google authentication is
   built, but every approved user has full access).
 - Azure Container Apps API and Azure Container Registry.
-- Organization-scoped data ownership, server-side authorization and audit events
-  for the PostgreSQL data now stored in `opportunities` and `compliance_documents`.
+- Organization-scoped data ownership and role-based authorization. The
+  current administrator check is a second email allow-list, not a role model.
 - Private Azure Blob Storage for tender and compliance documents.
 - Azure AI Document Intelligence OCR and Azure OpenAI structured extraction.
-- Audit events for material production actions.
 - Deployment of the built `apps/alerts` function app to an Azure Functions
   Flex Consumption plan. The app code and deploy package exist; the Azure
   resource, deployment pipeline and an alert on failed runs are not built in
