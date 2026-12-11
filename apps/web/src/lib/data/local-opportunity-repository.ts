@@ -46,6 +46,16 @@ export function createLocalOpportunityRepository(): OpportunityRepository {
       demoOpportunityStore.archiveOpportunity(id)
     },
 
+    async listArchived() {
+      return demoOpportunityStore
+        .getSnapshot()
+        .archivedOpportunities.map((opportunity) => ({ ...opportunity }))
+    },
+
+    async restore(id) {
+      return demoOpportunityStore.restoreOpportunity(id)
+    },
+
     async saveIntakeReviewDraft(
       opportunityId,
       values,

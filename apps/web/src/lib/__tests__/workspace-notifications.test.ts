@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import type { ContractRecord } from "@/lib/contracts"
 import type {
   ComplianceDocumentRecord,
   Opportunity,
@@ -48,6 +49,34 @@ function createDocument(
     lastUpdated: "2026-01-01",
     createdAt: "2026-01-01",
     ...overrides,
+  }
+}
+
+function createContractRecord(
+  overrides: Partial<ContractRecord["contract"]> = {},
+  milestones: ContractRecord["milestones"] = []
+): ContractRecord {
+  const contract = {
+    id: "contract-test",
+    opportunityId: null,
+    agency: "Test Ministry",
+    contractNumber: "TEST/2026/001",
+    title: "Smart classroom kits",
+    valueMinor: 100_000,
+    currency: "NGN" as const,
+    startDate: "2026-07-01",
+    endDate: "2027-06-30",
+    status: "active" as const,
+    notes: "",
+    ...overrides,
+  }
+
+  return {
+    contract,
+    milestones: milestones.map((milestone) => ({
+      ...milestone,
+      contractId: contract.id,
+    })),
   }
 }
 
@@ -210,6 +239,118 @@ describe("getWorkspaceAlerts", () => {
       tone: "info",
       href: "/opportunities/opp-approval/submission",
     })
+  })
+
+  it("reports active contracts that end within 30 days", () => {
+    const alerts = getWorkspaceAlerts({
+      opportunities: [],
+      documents: [],
+      contracts: [
+        createContractRecord({ id: "contract-soon", endDate: "2026-09-10" }),
+        createContractRecord({ id: "contract-later", endDate: "2026-12-01" }),
+        createContractRecord({
+          id: "contract-closed",
+          endDate: "2026-09-01",
+          status: "completed",
+        }),
+      ],
+      today,
+    })
+
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]).toMatchObject({
+      id: "contract-ending-contract-soon",
+      category: "contract",
+      tone: "warning",
+      href: "/contracts/contract-soon",
+    })
+    expect(alerts[0].description).toContain("Ends in 26 days")
+  })
+
+  it("reports a contract that passed its end date as critical", () => {
+    const alerts = getWorkspaceAlerts({
+      opportunities: [],
+      documents: [],
+      contracts: [
+        createContractRecord({ id: "contract-late", endDate: "2026-08-05" }),
+      ],
+      today,
+    })
+
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0].tone).toBe("critical")
+    expect(alerts[0].description).toContain("End date passed 10 days ago")
+  })
+
+  it("reports overdue and soon-due unpaid milestones", () => {
+    const alerts = getWorkspaceAlerts({
+      opportunities: [],
+      documents: [],
+      contracts: [
+        createContractRecord({ id: "contract-milestones" }, [
+          {
+            id: "milestone-late",
+            contractId: "contract-milestones",
+            description: "Final handover",
+            dueDate: "2026-08-10",
+            amountMinor: 1000,
+            status: "invoiced",
+            paidDate: null,
+          },
+          {
+            id: "milestone-soon",
+            contractId: "contract-milestones",
+            description: "Installation",
+            dueDate: "2026-08-20",
+            amountMinor: 1000,
+            status: "pending",
+            paidDate: null,
+          },
+          {
+            id: "milestone-later",
+            contractId: "contract-milestones",
+            description: "Mobilisation",
+            dueDate: "2026-09-30",
+            amountMinor: 1000,
+            status: "pending",
+            paidDate: null,
+          },
+          {
+            id: "milestone-paid",
+            contractId: "contract-milestones",
+            description: "Advance payment",
+            dueDate: "2026-08-01",
+            amountMinor: 1000,
+            status: "paid",
+            paidDate: "2026-08-01",
+          },
+        ]),
+      ],
+      today,
+    })
+
+    expect(alerts).toHaveLength(2)
+    expect(alerts[0]).toMatchObject({
+      id: "contract-milestone-milestone-late",
+      category: "contract",
+      tone: "critical",
+    })
+    expect(alerts[0].description).toContain("5 days past its due date")
+    expect(alerts[1]).toMatchObject({
+      id: "contract-milestone-milestone-soon",
+      tone: "warning",
+    })
+    expect(alerts[1].description).toContain("due in 5 days")
+  })
+
+  it("keeps contract alerts out when no contracts are passed", () => {
+    const alerts = getWorkspaceAlerts({
+      opportunities: [],
+      documents: [],
+      today,
+    })
+
+    expect(alerts).toEqual([])
   })
 
   it("orders critical alerts before warnings and info", () => {

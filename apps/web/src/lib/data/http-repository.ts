@@ -49,6 +49,7 @@ function createEmptyWorkflowState(): OpportunityWorkflowState {
   return {
     version: 1,
     opportunities: [],
+    archivedOpportunities: [],
     intakeReviews: [],
     complianceReviews: [],
     assessments: [],
@@ -129,6 +130,7 @@ function stateWithRecord(
         (opportunity) => opportunity.id !== opportunityId
       ),
     ],
+    archivedOpportunities: state.archivedOpportunities,
     intakeReviews: record.intakeReview
       ? [
           record.intakeReview,
@@ -181,6 +183,7 @@ function stateWithoutOpportunity(
     opportunities: state.opportunities.filter(
       (opportunity) => opportunity.id !== opportunityId
     ),
+    archivedOpportunities: state.archivedOpportunities,
     intakeReviews: state.intakeReviews.filter(
       (review) => review.opportunityId !== opportunityId
     ),
@@ -202,6 +205,7 @@ function stateFromRecords(
   return {
     version: 1,
     opportunities: records.map((record) => ({ ...record.opportunity })),
+    archivedOpportunities: [],
     intakeReviews: records.flatMap((record) =>
       record.intakeReview ? [record.intakeReview] : []
     ),
@@ -315,12 +319,20 @@ export function createHttpOpportunityRepository(): OpportunityRepository {
     if (!initialization) {
       initialization = (async () => {
         try {
-          const response = await requestJson(
-            "/api/opportunities",
-            opportunityListResponseSchema
-          )
+          const [active, archived] = await Promise.all([
+            requestJson("/api/opportunities", opportunityListResponseSchema),
+            requestJson(
+              "/api/opportunities?status=archived",
+              opportunityListResponseSchema
+            ),
+          ])
 
-          state = stateFromRecords(response.opportunities)
+          state = {
+            ...stateFromRecords(active.opportunities),
+            archivedOpportunities: archived.opportunities.map((record) => ({
+              ...record.opportunity,
+            })),
+          }
         } catch {
           // Keep the empty snapshot. The screens show their empty states.
         } finally {
@@ -439,6 +451,10 @@ export function createHttpOpportunityRepository(): OpportunityRepository {
     },
 
     async delete(id) {
+      const archivedOpportunity = state.opportunities.find(
+        (opportunity) => opportunity.id === id
+      )
+
       try {
         await fetchApi(`/api/opportunities/${encodeURIComponent(id)}`, {
           method: "DELETE",
@@ -449,8 +465,45 @@ export function createHttpOpportunityRepository(): OpportunityRepository {
         }
       }
 
-      state = stateWithoutOpportunity(state, id)
+      state = {
+        ...stateWithoutOpportunity(state, id),
+        archivedOpportunities: archivedOpportunity
+          ? [
+              archivedOpportunity,
+              ...state.archivedOpportunities.filter(
+                (opportunity) => opportunity.id !== id
+              ),
+            ]
+          : state.archivedOpportunities,
+      }
       notify()
+    },
+
+    async listArchived() {
+      await initialize()
+
+      return state.archivedOpportunities.map((opportunity) => ({
+        ...opportunity,
+      }))
+    },
+
+    async restore(id) {
+      const response = await requestJson(
+        `/api/opportunities/${encodeURIComponent(id)}/restore`,
+        opportunityResponseSchema,
+        { method: "POST" }
+      )
+      const record = response.opportunity
+
+      state = {
+        ...stateWithRecord(state, record),
+        archivedOpportunities: state.archivedOpportunities.filter(
+          (opportunity) => opportunity.id !== id
+        ),
+      }
+      notify()
+
+      return { ...record.opportunity }
     },
 
     async saveIntakeReviewDraft(opportunityId, values, completionPercentage) {

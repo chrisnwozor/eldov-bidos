@@ -17,6 +17,8 @@ import type {
   TenderIntakeReviewDraftValues,
 } from "@/lib/data/domain"
 import type { ComplianceRequirementReviewUpdate } from "@/lib/data/domain"
+import type { ContractRecord } from "@/lib/contracts"
+import type { Supplier, SupplierInput } from "@/lib/suppliers"
 
 /**
  * Data-access contract for Eldov BidOS.
@@ -47,6 +49,8 @@ export type RepositoryConnection<TState> = {
 export type OpportunityWorkflowState = {
   version: 1
   opportunities: Opportunity[]
+  /** Archived records stay readable and can be restored. */
+  archivedOpportunities: Opportunity[]
   intakeReviews: TenderIntakeReview[]
   complianceReviews: OpportunityComplianceReviewRecord[]
   assessments: OpportunityAssessmentRecord[]
@@ -59,7 +63,10 @@ export type OpportunityRepository = RepositoryConnection<OpportunityWorkflowStat
   get(id: string): Promise<Opportunity | null>
   create(opportunity: Opportunity): Promise<Opportunity>
   update(opportunity: Opportunity): Promise<Opportunity>
+  /** Archives (soft-deletes) the opportunity. */
   delete(id: string): Promise<void>
+  listArchived(): Promise<Opportunity[]>
+  restore(id: string): Promise<Opportunity | null>
 
   // Intake review
   saveIntakeReviewDraft(
@@ -137,7 +144,37 @@ export type ComplianceDocumentRepository = RepositoryConnection<{
   getStorageErrorServer(): string | null
 }
 
+export type SupplierRepository = RepositoryConnection<{
+  version: 1
+  suppliers: Supplier[]
+}> & {
+  list(): Promise<Supplier[]>
+  get(id: string): Promise<Supplier | null>
+  create(input: SupplierInput): Promise<Supplier>
+  update(id: string, input: SupplierInput): Promise<Supplier>
+  /** Deactivate, never delete. */
+  deactivate(id: string): Promise<void>
+  listForOpportunity(opportunityId: string): Promise<Supplier[]>
+  linkToOpportunity(opportunityId: string, supplierId: string): Promise<void>
+  unlinkFromOpportunity(
+    opportunityId: string,
+    supplierId: string
+  ): Promise<void>
+}
+
+export type ContractRepository = RepositoryConnection<{
+  version: 1
+  contracts: ContractRecord[]
+}> & {
+  list(): Promise<ContractRecord[]>
+  get(id: string): Promise<ContractRecord | null>
+  create(record: ContractRecord): Promise<ContractRecord>
+  update(id: string, record: ContractRecord): Promise<ContractRecord>
+}
+
 export type DataRepository = {
   opportunities: OpportunityRepository
   complianceDocuments: ComplianceDocumentRepository
+  suppliers: SupplierRepository
+  contracts: ContractRepository
 }

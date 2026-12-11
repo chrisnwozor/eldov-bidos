@@ -99,7 +99,44 @@ describe("HTTP opportunity repository", () => {
     expect((await repository.get("opp-http"))?.title).toBe(
       fixture.opportunity.title
     )
-    expect(calls).toHaveLength(1)
+    expect(calls).toHaveLength(2)
+    expect(calls[1]?.url).toContain("status=archived")
+  })
+
+  it("loads archived records and restores one", async () => {
+    const activeFixture = createOpportunityFixture("opp-http-active")
+    const archivedFixture = createOpportunityFixture("opp-http-archived")
+    handler = (call) => {
+      if (call.method === "GET" && call.url.includes("status=archived")) {
+        return jsonResponse({ opportunities: [archivedFixture] })
+      }
+
+      if (call.method === "GET") {
+        return jsonResponse({ opportunities: [activeFixture] })
+      }
+
+      if (call.method === "POST" && call.url.includes("/restore")) {
+        return jsonResponse({ opportunity: archivedFixture })
+      }
+
+      return notFound()
+    }
+
+    const repository = createHttpOpportunityRepository()
+
+    await repository.initialize()
+
+    expect((await repository.listArchived()).map((item) => item.id)).toEqual([
+      "opp-http-archived",
+    ])
+
+    const restored = await repository.restore("opp-http-archived")
+
+    expect(restored?.id).toBe("opp-http-archived")
+    expect(await repository.listArchived()).toEqual([])
+    expect((await repository.list()).map((item) => item.id)).toContain(
+      "opp-http-archived"
+    )
   })
 
   it("posts a new opportunity without workflow records", async () => {
@@ -122,8 +159,8 @@ describe("HTTP opportunity repository", () => {
     const created = await repository.create(fixture.opportunity)
 
     expect(created.id).toBe("opp-http-create")
-    expect(calls[1]?.method).toBe("POST")
-    expect(calls[1]?.url).toContain("/api/opportunities")
+    expect(calls[2]?.method).toBe("POST")
+    expect(calls[2]?.url).toContain("/api/opportunities")
 
     const body = lastBody()
 
@@ -190,6 +227,7 @@ describe("HTTP opportunity repository", () => {
     await repository.update(fixture.opportunity)
 
     expect(calls.map((call) => call.method)).toEqual([
+      "GET",
       "GET",
       "GET",
       "PUT",
