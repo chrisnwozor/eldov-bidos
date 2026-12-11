@@ -177,6 +177,7 @@ export function OpportunitiesClient() {
     createOpportunity,
     updateOpportunity,
     deleteOpportunity,
+    restoreOpportunity,
     stageTenderUpload,
   } = useOpportunities()
   const opportunities = state.opportunities
@@ -198,6 +199,10 @@ export function OpportunitiesClient() {
     null
   )
   const [successToast, setSuccessToast] = useState<string | null>(null)
+  const isArchivedView = filters.view === "archived"
+  const visibleOpportunities = isArchivedView
+    ? state.archivedOpportunities
+    : opportunities
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => setIsLoading(false), 350)
@@ -220,10 +225,10 @@ export function OpportunitiesClient() {
 
   const filteredOpportunities = useMemo(() => {
     return sortByDeadline(
-      filterOpportunities(opportunities, filters, today),
+      filterOpportunities(visibleOpportunities, filters, today),
       deadlineSort
     )
-  }, [deadlineSort, filters, opportunities, today])
+  }, [deadlineSort, filters, visibleOpportunities, today])
 
   function handleSaveOpportunity(values: AddOpportunityFormValues) {
     void createOpportunity(buildOpportunityFromForm(values, { today }))
@@ -260,7 +265,12 @@ export function OpportunitiesClient() {
 
   function handleArchiveOpportunity(opportunityId: string) {
     void deleteOpportunity(opportunityId)
-    setLocalActionMessage(`Opportunity archived in ${dataSourceLabel}.`)
+    showSuccessToast("Opportunity archived")
+  }
+
+  function handleRestoreOpportunity(opportunityId: string) {
+    void restoreOpportunity(opportunityId)
+    showSuccessToast("Opportunity restored")
   }
 
   function showSuccessToast(message: string) {
@@ -351,12 +361,14 @@ export function OpportunitiesClient() {
       ) : (
         <OpportunitiesTable
           opportunities={filteredOpportunities}
-          totalCount={opportunities.length}
+          totalCount={visibleOpportunities.length}
           deadlineSort={deadlineSort}
           onDeadlineSortChange={setDeadlineSort}
           onEdit={setEditingOpportunity}
           onDuplicate={handleDuplicateOpportunity}
           onArchive={handleArchiveOpportunity}
+          onRestore={handleRestoreOpportunity}
+          isArchivedView={isArchivedView}
         />
       )}
 

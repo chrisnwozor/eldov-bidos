@@ -5,11 +5,16 @@ import { useMemo } from "react"
 import {
   BellIcon,
   CalendarClockIcon,
+  FileSignatureIcon,
   FileWarningIcon,
   ShieldCheckIcon,
 } from "lucide-react"
 
-import { useComplianceDocuments, useOpportunities } from "@/lib/data"
+import {
+  useComplianceDocuments,
+  useContracts,
+  useOpportunities,
+} from "@/lib/data"
 import {
   getWorkspaceAlerts,
   type WorkspaceAlertCategory,
@@ -29,6 +34,7 @@ const categoryIcons = {
   document: FileWarningIcon,
   deadline: CalendarClockIcon,
   approval: ShieldCheckIcon,
+  contract: FileSignatureIcon,
 } as const satisfies Record<
   WorkspaceAlertCategory,
   typeof FileWarningIcon
@@ -49,15 +55,22 @@ const dateFormatter = new Intl.DateTimeFormat("en-NG", {
 export function NotificationsMenu() {
   const { state: opportunityState } = useOpportunities()
   const { state: complianceState } = useComplianceDocuments()
+  const { state: contractState } = useContracts()
   const today = useMemo(() => new Date(), [])
   const alerts = useMemo(
     () =>
       getWorkspaceAlerts({
         opportunities: opportunityState.opportunities,
         documents: complianceState.documents,
+        contracts: contractState.contracts,
         today,
       }),
-    [complianceState.documents, opportunityState.opportunities, today]
+    [
+      complianceState.documents,
+      contractState.contracts,
+      opportunityState.opportunities,
+      today,
+    ]
   )
   const hasAlerts = alerts.length > 0
 
@@ -154,8 +167,8 @@ export function NotificationsMenu() {
               No alerts
             </p>
             <p className="mt-1 text-xs leading-5 text-zinc-500">
-              Expired documents, deadlines within 7 days and approval requests
-              appear here.
+              Expired documents, deadlines within 7 days, approval requests and
+              contract milestones appear here.
             </p>
           </div>
         )}

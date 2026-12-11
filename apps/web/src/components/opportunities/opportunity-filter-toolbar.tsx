@@ -19,8 +19,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 
+export type OpportunityView = "active" | "archived"
+
 export type OpportunityFilters = {
   query: string
+  view: OpportunityView
   stage: OpportunityStage | "all"
   category: ProcurementCategory | "all"
   owner: OpportunityOwner | "all"
@@ -29,6 +32,7 @@ export type OpportunityFilters = {
 
 const defaultFilters: OpportunityFilters = {
   query: "",
+  view: "active",
   stage: "all",
   category: "all",
   owner: "all",
@@ -42,6 +46,7 @@ export function getDefaultOpportunityFilters() {
 export function hasActiveOpportunityFilters(filters: OpportunityFilters) {
   return (
     filters.query.trim().length > 0 ||
+    filters.view !== "active" ||
     filters.stage !== "all" ||
     filters.category !== "all" ||
     filters.owner !== "all" ||
@@ -65,7 +70,7 @@ export function OpportunityFilterToolbar({
       aria-label="Opportunity filters"
       className="min-w-0 rounded-lg border border-zinc-200 bg-white p-3 shadow-xs"
     >
-      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(16rem,1.35fr)_repeat(4,minmax(9.5rem,1fr))_auto] lg:items-end">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(16rem,1.35fr)_repeat(5,minmax(9.5rem,1fr))_auto] lg:items-end">
         <div className="min-w-0">
           <Label
             htmlFor="opportunity-search"
@@ -89,6 +94,29 @@ export function OpportunityFilterToolbar({
               className="h-9 bg-white pl-8"
             />
           </div>
+        </div>
+
+        <div className="min-w-0">
+          <Label
+            htmlFor="view-filter"
+            className="mb-1.5 text-xs font-medium text-zinc-600"
+          >
+            View
+          </Label>
+          <Select
+            id="view-filter"
+            value={filters.view}
+            onChange={(event) =>
+              onFiltersChange({
+                ...filters,
+                view: event.target.value as OpportunityView,
+              })
+            }
+            className="h-9"
+          >
+            <option value="active">Active</option>
+            <option value="archived">Archived</option>
+          </Select>
         </div>
 
         <FilterSelect
