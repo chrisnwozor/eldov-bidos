@@ -32,6 +32,29 @@ import {
   GET as getComplianceDocument,
   PUT as updateComplianceDocument,
 } from "@/app/api/compliance-documents/[id]/route"
+import {
+  GET as listSuppliers,
+  POST as createSupplier,
+} from "@/app/api/suppliers/route"
+import {
+  DELETE as deactivateSupplier,
+  GET as getSupplier,
+  PUT as updateSupplier,
+} from "@/app/api/suppliers/[id]/route"
+import {
+  GET as listOpportunitySuppliers,
+  POST as linkOpportunitySupplier,
+} from "@/app/api/opportunities/[id]/suppliers/route"
+import { DELETE as unlinkOpportunitySupplier } from "@/app/api/opportunities/[id]/suppliers/[supplierId]/route"
+import { POST as restoreOpportunity } from "@/app/api/opportunities/[id]/restore/route"
+import {
+  GET as listContracts,
+  POST as createContract,
+} from "@/app/api/contracts/route"
+import {
+  GET as getContract,
+  PUT as updateContract,
+} from "@/app/api/contracts/[id]/route"
 
 const ORIGIN = "http://localhost"
 const ALLOWED_EMAIL = "ops@eldov.example"
@@ -39,6 +62,11 @@ const ALLOWED_EMAIL = "ops@eldov.example"
 const opportunityContext = { params: Promise.resolve({ id: "opp-1" }) }
 const complianceContext = {
   params: Promise.resolve({ id: "cac-status-report" }),
+}
+const supplierContext = { params: Promise.resolve({ id: "supplier-1" }) }
+const contractContext = { params: Promise.resolve({ id: "contract-1" }) }
+const opportunitySupplierContext = {
+  params: Promise.resolve({ id: "opp-1", supplierId: "supplier-1" }),
 }
 
 function jsonRequest(path: string, method: string): Request {
@@ -122,6 +150,88 @@ const protectedCalls: readonly ProtectedCall[] = [
       deleteComplianceDocument(
         jsonRequest("/api/compliance-documents/cac-status-report", "DELETE"),
         complianceContext
+      ),
+  },
+  {
+    name: "POST /api/opportunities/:id/restore",
+    call: () =>
+      restoreOpportunity(
+        jsonRequest("/api/opportunities/opp-1/restore", "POST"),
+        opportunityContext
+      ),
+  },
+  {
+    name: "GET /api/opportunities/:id/suppliers",
+    call: () =>
+      listOpportunitySuppliers(
+        jsonRequest("/api/opportunities/opp-1/suppliers", "GET"),
+        opportunityContext
+      ),
+  },
+  {
+    name: "POST /api/opportunities/:id/suppliers",
+    call: () =>
+      linkOpportunitySupplier(
+        jsonRequest("/api/opportunities/opp-1/suppliers", "POST"),
+        opportunityContext
+      ),
+  },
+  {
+    name: "DELETE /api/opportunities/:id/suppliers/:supplierId",
+    call: () =>
+      unlinkOpportunitySupplier(
+        jsonRequest("/api/opportunities/opp-1/suppliers/supplier-1", "DELETE"),
+        opportunitySupplierContext
+      ),
+  },
+  {
+    name: "GET /api/suppliers",
+    call: () => listSuppliers(),
+  },
+  {
+    name: "POST /api/suppliers",
+    call: () => createSupplier(jsonRequest("/api/suppliers", "POST")),
+  },
+  {
+    name: "GET /api/suppliers/:id",
+    call: () =>
+      getSupplier(jsonRequest("/api/suppliers/supplier-1", "GET"), supplierContext),
+  },
+  {
+    name: "PUT /api/suppliers/:id",
+    call: () =>
+      updateSupplier(
+        jsonRequest("/api/suppliers/supplier-1", "PUT"),
+        supplierContext
+      ),
+  },
+  {
+    name: "DELETE /api/suppliers/:id",
+    call: () =>
+      deactivateSupplier(
+        jsonRequest("/api/suppliers/supplier-1", "DELETE"),
+        supplierContext
+      ),
+  },
+  {
+    name: "GET /api/contracts",
+    call: () => listContracts(),
+  },
+  {
+    name: "POST /api/contracts",
+    call: () => createContract(jsonRequest("/api/contracts", "POST")),
+  },
+  {
+    name: "GET /api/contracts/:id",
+    call: () =>
+      getContract(jsonRequest("/api/contracts/contract-1", "GET"), contractContext),
+  },
+  {
+    name: "PUT /api/contracts/:id",
+    call: () =>
+      updateContract(
+        jsonRequest("/api/contracts/contract-1", "PUT"),
+        contractContext
       ),
   },
 ]

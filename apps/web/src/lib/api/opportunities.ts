@@ -3,6 +3,7 @@ import {
   opportunityRecordSchema,
   resourceIdSchema,
   type OpportunityRecord,
+  type OpportunityStatus,
 } from "@/lib/api/schemas"
 import {
   errorResponse,
@@ -21,6 +22,7 @@ import {
   getOpportunityRecord,
   listOpportunityRecords,
   replaceOpportunityRecord,
+  restoreOpportunityRecord,
 } from "@/lib/db/repository"
 
 /**
@@ -29,10 +31,11 @@ import {
  */
 
 export async function listOpportunitiesResponse(
-  db: Database
+  db: Database,
+  status: OpportunityStatus = "active"
 ): Promise<Response> {
   try {
-    const records = await listOpportunityRecords(db)
+    const records = await listOpportunityRecords(db, status)
 
     return jsonResponse({ opportunities: records })
   } catch {
@@ -189,6 +192,29 @@ export async function deleteOpportunityResponse(
     }
 
     return noContentResponse()
+  } catch {
+    return internalErrorResponse()
+  }
+}
+
+export async function restoreOpportunityResponse(
+  db: Database,
+  id: string
+): Promise<Response> {
+  const parsedId = resourceIdSchema.safeParse(id)
+
+  if (!parsedId.success) {
+    return validationErrorResponse(parsedId.error)
+  }
+
+  try {
+    const restored = await restoreOpportunityRecord(db, id)
+
+    if (!restored) {
+      return notFoundResponse("Archived opportunity not found.")
+    }
+
+    return jsonResponse({ opportunity: restored })
   } catch {
     return internalErrorResponse()
   }

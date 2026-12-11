@@ -2,6 +2,11 @@ import { z } from "zod"
 
 import { assessmentCategoryIds } from "@/lib/assessment-scoring"
 import {
+  contractMilestoneStatuses,
+  contractStatuses,
+} from "@/lib/contracts"
+import { supplierCategories, supplierStatuses } from "@/lib/suppliers"
+import {
   complianceDocumentCategories,
   complianceDocumentFileTypes,
   complianceDocumentTypes,
@@ -289,6 +294,116 @@ export const complianceDocumentResponseSchema = z.object({
   document: complianceDocumentRecordSchema,
 })
 
+const maxMinorUnits = 9_007_199_254_740_991
+const emailText = z
+  .string()
+  .trim()
+  .max(200)
+  .refine(
+    (value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+    "Enter a valid email address."
+  )
+
+const supplierFieldsSchema = z.object({
+  name: z.string().trim().min(2, "Enter the supplier name.").max(200),
+  category: z.enum(supplierCategories),
+  contactPerson: z.string().trim().max(200),
+  phone: z.string().trim().max(60),
+  email: emailText,
+  address: z.string().trim().max(500),
+  registrationNumber: z.string().trim().max(100),
+  status: z.enum(supplierStatuses),
+  rating: z.number().int().min(1).max(5).nullable(),
+  notes: z.string().max(10000),
+})
+
+export const supplierInputSchema = supplierFieldsSchema
+export const supplierCreateSchema = supplierFieldsSchema.extend({
+  id: idSchema.optional(),
+})
+
+export const supplierSchema = supplierFieldsSchema.extend({
+  id: idSchema,
+  opportunityIds: z.array(idSchema).max(500),
+})
+
+export const supplierListResponseSchema = z.object({
+  suppliers: z.array(supplierSchema),
+})
+
+export const supplierResponseSchema = z.object({
+  supplier: supplierSchema,
+})
+
+export const supplierLinkSchema = z.object({
+  supplierId: idSchema,
+})
+
+export const contractMilestoneSchema = z.object({
+  id: idSchema,
+  contractId: idSchema,
+  description: z.string().trim().min(2, "Enter a milestone description.").max(500),
+  dueDate: isoDateSchema,
+  amountMinor: z.number().int().min(0).max(maxMinorUnits),
+  status: z.enum(contractMilestoneStatuses),
+  paidDate: isoDateSchema.nullable(),
+})
+
+export const contractSchema = z.object({
+  id: idSchema,
+  opportunityId: idSchema.nullable(),
+  agency: z.string().trim().min(2, "Enter the agency.").max(500),
+  contractNumber: z.string().trim().min(1, "Enter the contract number.").max(200),
+  title: z.string().trim().min(3, "Enter the contract title.").max(500),
+  valueMinor: z.number().int().min(0).max(maxMinorUnits),
+  currency: z.enum(currencyCodes),
+  startDate: isoDateSchema,
+  endDate: isoDateSchema,
+  status: z.enum(contractStatuses),
+  notes: z.string().max(10000),
+})
+
+export const contractRecordSchema = z
+  .object({
+    contract: contractSchema,
+    milestones: z.array(contractMilestoneSchema).max(500),
+  })
+  .superRefine((record, context) => {
+    if (record.contract.endDate < record.contract.startDate) {
+      context.addIssue({
+        code: "custom",
+        path: ["contract", "endDate"],
+        message: "End date must be on or after the start date.",
+      })
+    }
+
+    record.milestones.forEach((milestone, index) => {
+      if (milestone.contractId !== record.contract.id) {
+        context.addIssue({
+          code: "custom",
+          path: ["milestones", index, "contractId"],
+          message: "Every milestone must use the contract id.",
+        })
+      }
+
+      if (milestone.status === "paid" && !milestone.paidDate) {
+        context.addIssue({
+          code: "custom",
+          path: ["milestones", index, "paidDate"],
+          message: "A paid milestone needs a paid date.",
+        })
+      }
+    })
+  })
+
+export const contractListResponseSchema = z.object({
+  contracts: z.array(contractRecordSchema),
+})
+
+export const contractResponseSchema = z.object({
+  contract: contractRecordSchema,
+})
+
 export const errorResponseSchema = z.object({
   error: z.string(),
   issues: z
@@ -322,4 +437,8 @@ export type ComplianceDocumentInputPayload = z.infer<
 export type ComplianceDocumentRecordPayload = z.infer<
   typeof complianceDocumentRecordSchema
 >
+export type SupplierPayload = z.infer<typeof supplierSchema>
+export type SupplierInputPayload = z.infer<typeof supplierInputSchema>
+export type ContractPayload = z.infer<typeof contractSchema>
+export type ContractRecordPayload = z.infer<typeof contractRecordSchema>
 export type ApiErrorResponse = z.infer<typeof errorResponseSchema>
