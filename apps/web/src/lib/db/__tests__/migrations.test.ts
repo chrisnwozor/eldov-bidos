@@ -26,6 +26,63 @@ describe("database migrations", () => {
 
     expect(tableNames).toContain("opportunities")
     expect(tableNames).toContain("compliance_documents")
+    expect(tableNames).toContain("suppliers")
+    expect(tableNames).toContain("opportunity_suppliers")
+    expect(tableNames).toContain("contracts")
+    expect(tableNames).toContain("contract_milestones")
+  })
+
+  it("stores supplier fields in normal columns", async () => {
+    const result = await context.db.execute<{
+      column_name: string
+      data_type: string
+    }>(
+      sql`select column_name, data_type from information_schema.columns where table_schema = 'public' and table_name = 'suppliers'`
+    )
+    const typesByColumn = new Map(
+      result.rows.map((row) => [row.column_name, row.data_type])
+    )
+
+    expect(typesByColumn.get("name")).toBe("text")
+    expect(typesByColumn.get("category")).toBe("text")
+    expect(typesByColumn.get("status")).toBe("text")
+    expect(typesByColumn.get("rating")).toBe("integer")
+    expect(typesByColumn.get("registration_number")).toBe("text")
+  })
+
+  it("stores contract money as integer minor units", async () => {
+    const contractColumns = await context.db.execute<{
+      column_name: string
+      data_type: string
+    }>(
+      sql`select column_name, data_type from information_schema.columns where table_schema = 'public' and table_name = 'contracts'`
+    )
+    const contractTypes = new Map(
+      contractColumns.rows.map((row) => [row.column_name, row.data_type])
+    )
+
+    expect(contractTypes.get("value_minor")).toBe("bigint")
+    expect(contractTypes.get("currency")).toBe("text")
+    expect(contractTypes.get("start_date")).toBe("date")
+    expect(contractTypes.get("end_date")).toBe("date")
+    expect(contractTypes.get("status")).toBe("text")
+    expect(contractTypes.get("opportunity_id")).toBe("text")
+
+    const milestoneColumns = await context.db.execute<{
+      column_name: string
+      data_type: string
+    }>(
+      sql`select column_name, data_type from information_schema.columns where table_schema = 'public' and table_name = 'contract_milestones'`
+    )
+    const milestoneTypes = new Map(
+      milestoneColumns.rows.map((row) => [row.column_name, row.data_type])
+    )
+
+    expect(milestoneTypes.get("amount_minor")).toBe("bigint")
+    expect(milestoneTypes.get("due_date")).toBe("date")
+    expect(milestoneTypes.get("paid_date")).toBe("date")
+    expect(milestoneTypes.get("status")).toBe("text")
+    expect(milestoneTypes.get("contract_id")).toBe("text")
   })
 
   it("uses normal columns for filter fields and JSONB for workflow state", async () => {
