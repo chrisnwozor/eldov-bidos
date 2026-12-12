@@ -77,3 +77,8 @@ variable "admin_emails" {
   description = "Users who can open the Administration area"
   type        = list(string)
 }
+
+variable "alert_recipients" {
+  description = "Who receives the daily expiry email"
+  type        = list(string)
+}

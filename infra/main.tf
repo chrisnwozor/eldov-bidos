@@ -414,7 +414,7 @@ resource "azurerm_function_app_flex_consumption" "alerts" {
     DATABASE_SSL          = "true"
     ACS_CONNECTION_STRING = azurerm_key_vault_secret.acs_connection_string.value
     ALERT_SENDER_ADDRESS  = "DoNotReply@${azurerm_email_communication_service_domain.azure.mail_from_sender_domain}"
-    ALERT_RECIPIENTS      = join(",", var.allowed_emails)
+    ALERT_RECIPIENTS      = join(",", var.alert_recipients)
     APP_URL               = var.app_public_url
     ALERT_SCHEDULE        = "0 0 12 * * *"
   }
